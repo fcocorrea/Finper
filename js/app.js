@@ -53,9 +53,22 @@ const App = (() => {
     bindCloseModals();
     Search.init();
     // Los gráficos leen sus colores del tema: se vuelven a dibujar al cambiar de claro a oscuro.
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => refresh());
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      _syncThemeButton();
+      refresh();
+    });
     await Store.init();
     refresh();
+  }
+
+  // El botón muestra el tema al que se cambiará: luna en claro, sol en oscuro.
+  function _syncThemeButton() {
+    const isDark = UI.getTheme() === 'dark';
+    const label = isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
+    const button = document.getElementById('btn-theme');
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    document.getElementById('theme-icon').setAttribute('href', isDark ? '#i-sun' : '#i-moon');
   }
 
   // Refleja state.dataType / state.viewMode en la navegación y el título de página.
@@ -180,20 +193,12 @@ const App = (() => {
     });
 
     // Theme
-    const themeOptions = document.querySelectorAll('#menu-theme [data-theme-option]');
-    const syncTheme = () => {
-      themeOptions.forEach(option => {
-        option.setAttribute('aria-checked', String(option.dataset.themeOption === UI.getTheme()));
-      });
-    };
-    syncTheme();
-    themeOptions.forEach(option => {
-      option.addEventListener('click', () => {
-        UI.setTheme(option.dataset.themeOption);
-        syncTheme();
-        refresh();
-      });
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      UI.toggleTheme();
+      _syncThemeButton();
+      refresh();
     });
+    _syncThemeButton();
 
     // Date mode
     const dateModeOptions = document.querySelectorAll('#menu-date-mode [data-mode]');

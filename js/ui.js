@@ -103,29 +103,29 @@ const UI = (() => {
   });
 
   // ---------- THEME ----------
-  // 'system' sigue la preferencia del sistema; 'light' y 'dark' la fuerzan.
-  // index.html aplica la elección guardada antes del primer pintado.
+  // Sin elección guardada el tema sigue la preferencia del sistema; al alternarlo
+  // se guarda 'light' o 'dark'. index.html aplica la elección antes del primer pintado.
   const THEME_KEY = 'finper_theme';
 
   function getTheme() {
-    try {
-      const saved = localStorage.getItem(THEME_KEY);
-      return saved === 'light' || saved === 'dark' ? saved : 'system';
-    } catch {
-      return 'system';
-    }
+    const forced = document.documentElement.dataset.theme;
+    if (forced === 'light' || forced === 'dark') return forced;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
 
   function setTheme(mode) {
-    const root = document.documentElement;
-    if (mode === 'light' || mode === 'dark') root.dataset.theme = mode;
-    else delete root.dataset.theme;
+    document.documentElement.dataset.theme = mode;
     try {
-      if (mode === 'system') localStorage.removeItem(THEME_KEY);
-      else localStorage.setItem(THEME_KEY, mode);
+      localStorage.setItem(THEME_KEY, mode);
     } catch (err) {
       console.warn('[Tema] no se pudo guardar la preferencia:', err);
     }
+  }
+
+  function toggleTheme() {
+    const next = getTheme() === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    return next;
   }
 
   // ---------- LABELS ----------
@@ -393,7 +393,7 @@ const UI = (() => {
   }
 
   return {
-    toast, confirm, openModal, closeModal, closeAllModals, bindMenus, getTheme, setTheme,
+    toast, confirm, openModal, closeModal, closeAllModals, bindMenus, getTheme, toggleTheme,
     normalize, formatCLP, formatDateDMY, formatDateMY, parseDateDMY, parseDateMY,
     MONTH_NAMES, getMonthLabel,
     setupAutocomplete, renderSelectOptions, enableFormulaInput,

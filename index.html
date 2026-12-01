@@ -44,7 +44,8 @@
     <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
-    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" /></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" /></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M5 5h14v15H5zM5 10h14M9 3v4m6-4v4" /></symbol>
     <symbol id="i-table" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" /></symbol>
     <symbol id="i-pivot" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M10 5v14M14 14h4" /></symbol>
@@ -97,16 +98,9 @@
               <button class="menu-item" role="menuitem" id="dropdown-add-savings">Ahorro</button>
             </div>
           </div>
-          <div class="menu" data-menu>
-            <button class="btn btn-outline btn-icon" id="btn-theme" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-theme" aria-label="Tema">
-              <svg class="icon" aria-hidden="true"><use href="#i-theme" /></svg>
-            </button>
-            <div class="menu-panel menu-panel-end" id="menu-theme" role="menu" aria-label="Tema" hidden>
-              <button class="menu-item" role="menuitemradio" aria-checked="true" data-theme-option="system">Sistema</button>
-              <button class="menu-item" role="menuitemradio" aria-checked="false" data-theme-option="light">Claro</button>
-              <button class="menu-item" role="menuitemradio" aria-checked="false" data-theme-option="dark">Oscuro</button>
-            </div>
-          </div>
+          <button class="btn btn-outline btn-icon" id="btn-theme" type="button" aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro">
+            <svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-moon" /></svg>
+          </button>
           <div class="menu" data-menu>
             <button class="btn btn-outline btn-icon" id="btn-more" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-more" aria-label="Más opciones">
               <svg class="icon" aria-hidden="true"><use href="#i-more" /></svg>
