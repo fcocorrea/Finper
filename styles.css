@@ -398,24 +398,22 @@ h3 {
   color: var(--color-text);
 }
 
-.select-compact select {
-  height: var(--control-height);
-  padding: 0 2.25rem 0 var(--space-3);
-  appearance: none;
-  background-color: var(--color-surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23566176' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color var(--transition-fast);
+.icon-sm {
+  width: 1rem;
+  height: 1rem;
 }
 
-.select-compact select:hover {
-  border-color: var(--color-border-strong);
+/* Menú del mismo ancho que su botón, anclado a su borde izquierdo en cualquier pantalla */
+.menu-panel.menu-panel-match {
+  min-width: 100%;
+  left: 0;
+  right: auto;
+}
+
+.menu-item[aria-checked="true"] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
 }
 
 /* Segmentado: cambio de vista y agrupación de gráficos (.toggle-group lo genera dashboard.js) */
@@ -1994,12 +1992,13 @@ h3 {
     flex: 1;
   }
 
-  .select-compact {
+  .menu-fill {
     flex: 1;
   }
 
-  .select-compact select {
+  .menu-fill > .btn {
     width: 100%;
+    justify-content: space-between;
   }
 
   .toolbar .segmented {

@@ -35,6 +35,7 @@
     <symbol id="i-more" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01" /></symbol>
     <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M5 5h14v15H5zM5 10h14M9 3v4m6-4v4" /></symbol>
     <symbol id="i-table" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" /></symbol>
     <symbol id="i-pivot" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M10 5v14M14 14h4" /></symbol>
@@ -122,13 +123,16 @@
               <button class="btn-icon btn-ghost" id="month-next" aria-label="Mes siguiente"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button>
             </div>
 
-            <label class="select-compact">
-              <span class="visually-hidden">Mes usado para filtrar</span>
-              <select id="date-mode-select">
-                <option value="fecha" selected>Mes del gasto</option>
-                <option value="mesPago">Mes de pago</option>
-              </select>
-            </label>
+            <div class="menu menu-fill" data-menu>
+              <button class="btn btn-outline" id="date-mode-btn" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-date-mode">
+                <span id="date-mode-label">Mes del gasto</span>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+              </button>
+              <div class="menu-panel menu-panel-match" id="menu-date-mode" role="menu" aria-label="Mes usado para filtrar" hidden>
+                <button class="menu-item" role="menuitemradio" aria-checked="true" data-mode="fecha">Mes del gasto</button>
+                <button class="menu-item" role="menuitemradio" aria-checked="false" data-mode="mesPago">Mes de pago</button>
+              </div>
+            </div>
 
             <div class="range-picker-wrapper" id="range-picker-wrapper">
               <button class="btn btn-outline" id="range-picker-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="range-popover">

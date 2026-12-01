@@ -180,12 +180,22 @@ const App = (() => {
     });
 
     // Date mode
-    const dateModeSelect = document.getElementById('date-mode-select');
-    dateModeSelect.value = state.dateMode;
-    dateModeSelect.addEventListener('change', () => {
-      state.dateMode = dateModeSelect.value;
-      state.drillFilter = null;
-      refresh();
+    const dateModeOptions = document.querySelectorAll('#menu-date-mode [data-mode]');
+    const syncDateMode = () => {
+      dateModeOptions.forEach(option => {
+        const isSelected = option.dataset.mode === state.dateMode;
+        option.setAttribute('aria-checked', String(isSelected));
+        if (isSelected) document.getElementById('date-mode-label').textContent = option.textContent;
+      });
+    };
+    syncDateMode();
+    dateModeOptions.forEach(option => {
+      option.addEventListener('click', () => {
+        state.dateMode = option.dataset.mode;
+        state.drillFilter = null;
+        syncDateMode();
+        refresh();
+      });
     });
 
     // Month navigation

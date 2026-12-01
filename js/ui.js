@@ -128,7 +128,7 @@ const UI = (() => {
   // Cierran con Escape, clic fuera, Tab o al elegir una opción; admiten flechas.
   function bindMenus() {
     const menus = [...document.querySelectorAll('[data-menu]')];
-    const items = menu => [...menu.querySelectorAll('[role="menuitem"]')];
+    const items = menu => [...menu.querySelectorAll('[role^="menuitem"]')];
     const isOpen = menu => !menu.querySelector('.menu-panel').hidden;
 
     function setOpen(menu, open) {
@@ -162,7 +162,7 @@ const UI = (() => {
       // En captura: el menú se cierra y devuelve el foco al botón antes de que la
       // opción abra su diálogo, así el diálogo recuerda un elemento visible al cerrarse.
       panel.addEventListener('click', (e) => {
-        if (!e.target.closest('[role="menuitem"]')) return;
+        if (!e.target.closest('[role^="menuitem"]')) return;
         setOpen(menu, false);
         trigger.focus();
       }, true);
