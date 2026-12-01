@@ -31,7 +31,7 @@ Finper/
 
 ## Interfaz
 - **Navegación:** barra lateral en escritorio, riel de iconos en tablet y barra inferior en móvil.
-- **Tema:** claro u oscuro según la preferencia del sistema.
+- **Tema:** Sistema, Claro u Oscuro, desde el botón de tema de la barra superior. Por defecto sigue la preferencia del sistema y la elección se recuerda en el navegador.
 - **Accesibilidad:** navegación completa por teclado, foco visible, diálogos con foco atrapado y respeto de `prefers-reduced-motion`.
 
 ## Características

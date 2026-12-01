@@ -102,6 +102,32 @@ const UI = (() => {
     }
   });
 
+  // ---------- THEME ----------
+  // 'system' sigue la preferencia del sistema; 'light' y 'dark' la fuerzan.
+  // index.html aplica la elección guardada antes del primer pintado.
+  const THEME_KEY = 'finper_theme';
+
+  function getTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      return saved === 'light' || saved === 'dark' ? saved : 'system';
+    } catch {
+      return 'system';
+    }
+  }
+
+  function setTheme(mode) {
+    const root = document.documentElement;
+    if (mode === 'light' || mode === 'dark') root.dataset.theme = mode;
+    else delete root.dataset.theme;
+    try {
+      if (mode === 'system') localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, mode);
+    } catch (err) {
+      console.warn('[Tema] no se pudo guardar la preferencia:', err);
+    }
+  }
+
   // ---------- LABELS ----------
   // Asocia cada <label class="form-label"> con el control de su .form-group para
   // que el clic en la etiqueta y los lectores de pantalla funcionen. Los formularios
@@ -367,7 +393,7 @@ const UI = (() => {
   }
 
   return {
-    toast, confirm, openModal, closeModal, closeAllModals, bindMenus,
+    toast, confirm, openModal, closeModal, closeAllModals, bindMenus, getTheme, setTheme,
     normalize, formatCLP, formatDateDMY, formatDateMY, parseDateDMY, parseDateMY,
     MONTH_NAMES, getMonthLabel,
     setupAutocomplete, renderSelectOptions, enableFormulaInput,

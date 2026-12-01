@@ -86,7 +86,7 @@ Currency values are stored as integers (e.g., `50000` = $50,000 CLP). Parse with
 
 ## CSS Design System
 
-All design tokens are CSS variables defined in `styles.css` (sections: tokens · base · layout · controls · data · forms · overlays · auth · responsive). Use tokens, never literal colors — dark mode (`prefers-color-scheme`) only works if everything goes through them.
+All design tokens are CSS variables defined in `styles.css` (sections: tokens · base · layout · controls · data · forms · overlays · auth · responsive). Use tokens, never literal colors — dark mode only works if everything goes through them. The dark values live in two identical blocks (`:root[data-theme="dark"]` and the `prefers-color-scheme: dark` media query); change both together. `UI.setTheme('system'|'light'|'dark')` persists the choice in `finper_theme`.
 
 - Surfaces/text: `--color-bg`, `--color-surface`, `--color-surface-2`, `--color-border`, `--color-text`, `--color-muted`
 - Brand: `--color-primary` (+ `-hover`, `-soft`, `--color-on-primary`), `--color-accent`

@@ -179,6 +179,22 @@ const App = (() => {
       });
     });
 
+    // Theme
+    const themeOptions = document.querySelectorAll('#menu-theme [data-theme-option]');
+    const syncTheme = () => {
+      themeOptions.forEach(option => {
+        option.setAttribute('aria-checked', String(option.dataset.themeOption === UI.getTheme()));
+      });
+    };
+    syncTheme();
+    themeOptions.forEach(option => {
+      option.addEventListener('click', () => {
+        UI.setTheme(option.dataset.themeOption);
+        syncTheme();
+        refresh();
+      });
+    });
+
     // Date mode
     const dateModeOptions = document.querySelectorAll('#menu-date-mode [data-mode]');
     const syncDateMode = () => {
