@@ -14,28 +14,13 @@ const Editor = (() => {
   function renderStep1() {
     const content = document.getElementById('editor-content');
     content.innerHTML = `
-      <p class="form-label" style="margin-bottom: var(--space-4)">¿Qué tipo de dato deseas editar?</p>
+      <p class="form-label mb-4">¿Qué tipo de dato deseas editar?</p>
       <div class="type-selector">
-        <div class="type-card" data-type="expenses">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Gastos</div>
-        </div>
-        <div class="type-card" data-type="incomes">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Ingresos</div>
-        </div>
-        <div class="type-card" data-type="accounts">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Cuentas</div>
-        </div>
-        <div class="type-card" data-type="savings">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Ahorros</div>
-        </div>
-        <div class="type-card" data-type="__budget">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Presupuesto</div>
-        </div>
+        <button type="button" class="type-card" data-type="expenses"><span class="type-card-label">Gastos</span></button>
+        <button type="button" class="type-card" data-type="incomes"><span class="type-card-label">Ingresos</span></button>
+        <button type="button" class="type-card" data-type="accounts"><span class="type-card-label">Cuentas</span></button>
+        <button type="button" class="type-card" data-type="savings"><span class="type-card-label">Ahorros</span></button>
+        <button type="button" class="type-card" data-type="__budget"><span class="type-card-label">Presupuesto</span></button>
       </div>
     `;
     content.querySelectorAll('.type-card').forEach(card => {
@@ -51,35 +36,20 @@ const Editor = (() => {
     const typeLabel = { expenses: 'Gastos', incomes: 'Ingresos', accounts: 'Cuentas', savings: 'Ahorros' }[dataType];
 
     let html = `
-      <button class="btn btn-ghost btn-sm" id="editor-back" style="margin-bottom:var(--space-4)">← Volver</button>
-      <h3 style="margin-bottom:var(--space-4)">Editar ${typeLabel}</h3>
+      <button class="btn btn-ghost btn-sm" id="editor-back">← Volver</button>
+      <h3 class="modal-section-title">Editar ${typeLabel}</h3>
       <div class="type-selector">
-        <div class="type-card" data-action="rename">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Renombrar columna</div>
-        </div>
-        <div class="type-card" data-action="add-col">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Agregar columna</div>
-        </div>
-        <div class="type-card" data-action="remove-col">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Eliminar columna</div>
-        </div>`;
+        <button type="button" class="type-card" data-action="rename"><span class="type-card-label">Renombrar columna</span></button>
+        <button type="button" class="type-card" data-action="add-col"><span class="type-card-label">Agregar columna</span></button>
+        <button type="button" class="type-card" data-action="remove-col"><span class="type-card-label">Eliminar columna</span></button>`;
 
     if (dataType === 'expenses') {
       html += `
-        <div class="type-card" data-action="edit-categories">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Editar categorías</div>
-        </div>`;
+        <button type="button" class="type-card" data-action="edit-categories"><span class="type-card-label">Editar categorías</span></button>`;
     }
     if (dataType === 'savings') {
       html += `
-        <div class="type-card" data-action="edit-savings-categories">
-          <div class="type-card-icon"></div>
-          <div class="type-card-label">Editar categorías</div>
-        </div>`;
+        <button type="button" class="type-card" data-action="edit-savings-categories"><span class="type-card-label">Editar categorías</span></button>`;
     }
 
     html += `</div>`;
@@ -106,7 +76,7 @@ const Editor = (() => {
 
     content.innerHTML = `
       <button class="btn btn-ghost btn-sm" id="editor-back">← Volver</button>
-      <h3 style="margin:var(--space-4) 0">Renombrar columna</h3>
+      <h3 class="modal-section-title">Renombrar columna</h3>
       <div class="form-group">
         <label class="form-label">Seleccionar columna</label>
         <select class="form-select" id="col-select">
@@ -141,7 +111,7 @@ const Editor = (() => {
     const content = document.getElementById('editor-content');
     content.innerHTML = `
       <button class="btn btn-ghost btn-sm" id="editor-back">← Volver</button>
-      <h3 style="margin:var(--space-4) 0">Agregar columna</h3>
+      <h3 class="modal-section-title">Agregar columna</h3>
       <div class="form-group">
         <label class="form-label">Nombre de la columna</label>
         <input class="form-input" id="new-col-name" placeholder="Nombre..." />
@@ -181,7 +151,7 @@ const Editor = (() => {
 
     content.innerHTML = `
       <button class="btn btn-ghost btn-sm" id="editor-back">← Volver</button>
-      <h3 style="margin:var(--space-4) 0">Eliminar columna</h3>
+      <h3 class="modal-section-title">Eliminar columna</h3>
       <div class="form-group">
         <label class="form-label">Seleccionar columna a eliminar</label>
         <select class="form-select" id="col-remove-select">
@@ -212,19 +182,19 @@ const Editor = (() => {
     function renderList() {
       let html = `
         <button class="btn btn-ghost btn-sm" id="editor-back">← Volver</button>
-        <h3 style="margin:var(--space-4) 0">Editar categorías de gastos</h3>
-        <div class="form-row" style="margin-bottom:var(--space-4)">
+        <h3 class="modal-section-title">Editar categorías de gastos</h3>
+        <div class="form-row mb-4">
           <input class="form-input" id="new-cat-input" placeholder="Nueva categoría..." />
           <button class="btn btn-accent" id="add-cat-btn">Agregar</button>
         </div>
-        <div style="max-height:300px;overflow-y:auto">
+        <div class="manage-list">
       `;
       Store.getCategories().forEach(cat => {
-        html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-border)">
+        html += `<div class="manage-row">
           <span>${cat}</span>
-          <div style="display:flex;gap:var(--space-1)">
-            <button class="btn btn-ghost btn-sm cat-rename" data-cat="${cat}" title="Renombrar" style="width:auto;padding:0 var(--space-2);font-size:var(--text-xs)">Renombrar</button>
-            <button class="btn btn-ghost btn-sm cat-delete" data-cat="${cat}" title="Eliminar" style="width:auto;padding:0 var(--space-2);font-size:var(--text-xs)">Eliminar</button>
+          <div class="manage-row-actions">
+            <button class="btn btn-ghost btn-sm cat-rename" data-cat="${cat}" aria-label="Renombrar ${cat}">Renombrar</button>
+            <button class="btn btn-ghost btn-sm cat-delete" data-cat="${cat}" aria-label="Eliminar ${cat}">Eliminar</button>
           </div>
         </div>`;
       });
@@ -277,9 +247,9 @@ const Editor = (() => {
     const content = document.getElementById('editor-content');
     content.innerHTML = `
       <button class="btn btn-ghost btn-sm" id="editor-back">← Volver</button>
-      <h3 style="margin:var(--space-4) 0">Presupuesto mensual</h3>
+      <h3 class="modal-section-title">Presupuesto mensual</h3>
       <p class="form-label">Monto mensual para gastos variables. Los presupuestos semanal y diario se derivan de este monto.</p>
-      <div class="form-row" style="margin-top:var(--space-3)">
+      <div class="form-row mt-3">
         <input class="form-input" id="budget-input" type="number" min="0" step="1000" value="${Store.getMonthlyBudget()}" />
         <button class="btn btn-accent" id="budget-save">Guardar</button>
       </div>`;
@@ -300,19 +270,19 @@ const Editor = (() => {
     function renderList() {
       let html = `
         <button class="btn btn-ghost btn-sm" id="editor-back">← Volver</button>
-        <h3 style="margin:var(--space-4) 0">Editar categorías de ahorros</h3>
-        <div class="form-row" style="margin-bottom:var(--space-4)">
+        <h3 class="modal-section-title">Editar categorías de ahorros</h3>
+        <div class="form-row mb-4">
           <input class="form-input" id="new-cat-input" placeholder="Nueva categoría..." />
           <button class="btn btn-accent" id="add-cat-btn">Agregar</button>
         </div>
-        <div style="max-height:300px;overflow-y:auto">
+        <div class="manage-list">
       `;
       Store.getSavingsCategories().forEach(cat => {
-        html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-border)">
+        html += `<div class="manage-row">
           <span>${cat}</span>
-          <div style="display:flex;gap:var(--space-1)">
-            <button class="btn btn-ghost btn-sm cat-rename" data-cat="${cat}" style="width:auto;padding:0 var(--space-2);font-size:var(--text-xs)">Renombrar</button>
-            <button class="btn btn-ghost btn-sm cat-delete" data-cat="${cat}" style="width:auto;padding:0 var(--space-2);font-size:var(--text-xs)">Eliminar</button>
+          <div class="manage-row-actions">
+            <button class="btn btn-ghost btn-sm cat-rename" data-cat="${cat}" aria-label="Renombrar ${cat}">Renombrar</button>
+            <button class="btn btn-ghost btn-sm cat-delete" data-cat="${cat}" aria-label="Eliminar ${cat}">Eliminar</button>
           </div>
         </div>`;
       });

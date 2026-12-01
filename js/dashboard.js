@@ -4,7 +4,24 @@ const Dashboard = (() => {
   let barChart = null;
   let accountsChart = null;
 
+  // Colores de los gráficos: se leen de los tokens del CSS en cada render para
+  // seguir el tema claro/oscuro y mantener una sola fuente de verdad.
+  const _token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const T = {
+    get income() { return _token('--chart-income'); },
+    get expense() { return _token('--chart-expense'); },
+    get savings() { return _token('--chart-savings'); },
+    get text() { return _token('--color-text'); },
+    get muted() { return _token('--color-muted'); },
+    get grid() { return _token('--chart-grid'); },
+    fade(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, 0.12)`;
+    },
+  };
+
   function render(dataType, months) {
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
     const container = document.getElementById('view-dashboard');
     if (dataType === 'resumen') {
       renderResumenDashboard(container, months);
@@ -119,7 +136,7 @@ const Dashboard = (() => {
         labels: ['Ingreso', 'Gasto', 'Ahorro'],
         datasets: [{
           data: [income, expense, savings],
-          backgroundColor: ['#10b981', '#4a7cf7', '#f59e0b'],
+          backgroundColor: [T.income, T.expense, T.savings],
           borderRadius: 6, maxBarThickness: 80,
         }]
       },
@@ -130,8 +147,8 @@ const Dashboard = (() => {
           tooltip: { callbacks: { label: ctx => UI.formatCLP(ctx.raw) } }
         },
         scales: {
-          x: { ticks: { color: '#1e293b', font: { weight: '600' } }, grid: { display: false } },
-          y: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } }
+          x: { ticks: { color: T.text, font: { weight: '600' } }, grid: { display: false } },
+          y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
         }
       }
     });
@@ -338,19 +355,19 @@ const Dashboard = (() => {
         datasets: [{
           label: 'Ingresos',
           data: months.map(({month: m, year: y}) => Store.getTotalIncome(m, y)),
-          borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)',
+          borderColor: T.income, backgroundColor: T.fade(T.income),
           fill: true, tension: 0.4, borderWidth: 2,
         }]
       },
       options: {
         responsive: true,
         plugins: {
-          legend: { labels: { color: '#1e293b' } },
+          legend: { labels: { color: T.text } },
           tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } }
         },
         scales: {
-          x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-          y: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } }
+          x: { ticks: { color: T.muted }, grid: { color: T.grid } },
+          y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
         }
       }
     });
@@ -418,20 +435,20 @@ const Dashboard = (() => {
         data: {
           labels: lineLabels,
           datasets: [{
-            label: 'Ahorros', data: lineData, borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245,158,11,0.1)', fill: true, tension: 0.4, borderWidth: 2,
-            pointRadius: 4, pointBackgroundColor: '#f59e0b',
+            label: 'Ahorros', data: lineData, borderColor: T.savings,
+            backgroundColor: T.fade(T.savings), fill: true, tension: 0.4, borderWidth: 2,
+            pointRadius: 4, pointBackgroundColor: T.savings,
           }]
         },
         options: {
           responsive: true,
           plugins: {
-            legend: { labels: { color: '#1e293b', usePointStyle: true } },
+            legend: { labels: { color: T.text, usePointStyle: true } },
             tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } }
           },
           scales: {
-            x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-            y: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } }
+            x: { ticks: { color: T.muted }, grid: { color: T.grid } },
+            y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
           }
         }
       });
@@ -496,19 +513,19 @@ const Dashboard = (() => {
         datasets: [{
           label: 'Ahorros',
           data: months.map(({month: m, year: y}) => Store.getTotalSavings(m, y)),
-          borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)',
-          fill: true, tension: 0.4, borderWidth: 2, pointRadius: 4, pointBackgroundColor: '#f59e0b',
+          borderColor: T.savings, backgroundColor: T.fade(T.savings),
+          fill: true, tension: 0.4, borderWidth: 2, pointRadius: 4, pointBackgroundColor: T.savings,
         }]
       },
       options: {
         responsive: true,
         plugins: {
-          legend: { labels: { color: '#1e293b', usePointStyle: true } },
+          legend: { labels: { color: T.text, usePointStyle: true } },
           tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } }
         },
         scales: {
-          x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-          y: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } }
+          x: { ticks: { color: T.muted }, grid: { color: T.grid } },
+          y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
         }
       }
     });
@@ -585,11 +602,11 @@ const Dashboard = (() => {
         datasets: [
           {
             label: 'Por cobrar', data: persons.map(([, v]) => v.cobrar),
-            backgroundColor: '#10b981', borderRadius: 4, maxBarThickness: 26,
+            backgroundColor: T.income, borderRadius: 4, maxBarThickness: 26,
           },
           {
             label: 'Por pagar', data: persons.map(([, v]) => v.pagar),
-            backgroundColor: '#4a7cf7', borderRadius: 4, maxBarThickness: 26,
+            backgroundColor: T.expense, borderRadius: 4, maxBarThickness: 26,
           },
         ],
       },
@@ -597,12 +614,12 @@ const Dashboard = (() => {
         responsive: true,
         indexAxis: 'y',
         plugins: {
-          legend: { position: 'bottom', labels: { color: '#1e293b', usePointStyle: true, padding: 10 } },
+          legend: { position: 'bottom', labels: { color: T.text, usePointStyle: true, padding: 10 } },
           tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } },
         },
         scales: {
-          x: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } },
-          y: { ticks: { color: '#1e293b', font: { size: 13, weight: 'bold' } }, grid: { display: false } },
+          x: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } },
+          y: { ticks: { color: T.text, font: { size: 13, weight: 'bold' } }, grid: { display: false } },
         },
       },
     });
@@ -728,19 +745,19 @@ const Dashboard = (() => {
       data: {
         labels,
         datasets: [{
-          label: 'Gastos', data, borderColor: '#4a7cf7',
-          backgroundColor: 'rgba(74,124,247,0.1)', fill: true, tension: 0.4, borderWidth: 2,
+          label: 'Gastos', data, borderColor: T.expense,
+          backgroundColor: T.fade(T.expense), fill: true, tension: 0.4, borderWidth: 2,
         }]
       },
       options: {
         responsive: true,
         plugins: {
-          legend: { labels: { color: '#1e293b' } },
+          legend: { labels: { color: T.text } },
           tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } }
         },
         scales: {
-          x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-          y: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } }
+          x: { ticks: { color: T.muted }, grid: { color: T.grid } },
+          y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
         }
       }
     });
@@ -756,19 +773,19 @@ const Dashboard = (() => {
       data: {
         labels,
         datasets: [{
-          label: 'Gastos', data, borderColor: '#4a7cf7',
-          backgroundColor: 'rgba(74,124,247,0.1)', fill: true, tension: 0.4, borderWidth: 2,
+          label: 'Gastos', data, borderColor: T.expense,
+          backgroundColor: T.fade(T.expense), fill: true, tension: 0.4, borderWidth: 2,
         }]
       },
       options: {
         responsive: true,
         plugins: {
-          legend: { labels: { color: '#1e293b' } },
+          legend: { labels: { color: T.text } },
           tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } }
         },
         scales: {
-          x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-          y: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } }
+          x: { ticks: { color: T.muted }, grid: { color: T.grid } },
+          y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
         }
       }
     });
@@ -789,19 +806,19 @@ const Dashboard = (() => {
       data: {
         labels,
         datasets: [{
-          label: 'Ingresos', data, borderColor: '#10b981',
-          backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.4, borderWidth: 2,
+          label: 'Ingresos', data, borderColor: T.income,
+          backgroundColor: T.fade(T.income), fill: true, tension: 0.4, borderWidth: 2,
         }]
       },
       options: {
         responsive: true,
         plugins: {
-          legend: { labels: { color: '#1e293b' } },
+          legend: { labels: { color: T.text } },
           tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } }
         },
         scales: {
-          x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-          y: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } }
+          x: { ticks: { color: T.muted }, grid: { color: T.grid } },
+          y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
         }
       }
     });
@@ -862,8 +879,8 @@ const Dashboard = (() => {
         tooltip: { callbacks: { label: ctx => UI.formatCLP(ctx.raw) } }
       },
       scales: {
-        x: { ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } },
-        y: { ticks: { color: '#1e293b', font: { size: 11 } }, grid: { display: false } }
+        x: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } },
+        y: { ticks: { color: T.text, font: { size: 11 } }, grid: { display: false } }
       }
     };
   }
@@ -874,20 +891,20 @@ const Dashboard = (() => {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { color: '#1e293b', font: { size: 10 }, usePointStyle: true, padding: 10 }
+          labels: { color: T.text, font: { size: 10 }, usePointStyle: true, padding: 10 }
         },
         tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } }
       },
       scales: {
-        x: { stacked: true, ticks: { color: '#64748b' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-        y: { stacked: true, ticks: { color: '#64748b', callback: v => UI.formatCLP(v) }, grid: { color: 'rgba(0,0,0,0.06)' } }
+        x: { stacked: true, ticks: { color: T.muted }, grid: { color: T.grid } },
+        y: { stacked: true, ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
       }
     };
   }
 
   function chartColors(count) {
     const palette = [
-      '#4a7cf7', '#6366f1', '#10b981', '#f59e0b', '#8b5cf6',
+      T.expense, '#6366f1', T.income, T.savings, '#8b5cf6',
       '#ec4899', '#f97316', '#14b8a6', '#3b82f6', '#06b6d4',
       '#22c55e', '#eab308', '#0ea5e9', '#d946ef', '#a855f7',
       '#84cc16', '#7c3aed', '#fb923c', '#2dd4bf', '#0d9488',

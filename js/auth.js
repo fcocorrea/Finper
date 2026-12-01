@@ -190,9 +190,6 @@ const Auth = (() => {
 
         <!-- Left: Brand -->
         <div class="auth-brand">
-          <div class="auth-orb auth-orb--1"></div>
-          <div class="auth-orb auth-orb--2"></div>
-          <div class="auth-orb auth-orb--3"></div>
           <div class="auth-brand-inner">
             <div class="auth-brand-logo">$</div>
             <h1 class="auth-brand-name">Finper</h1>
@@ -223,13 +220,13 @@ const Auth = (() => {
                   <label class="form-label">Contraseña</label>
                   <div class="auth-password-wrap">
                     <input id="signin-password" class="form-input" type="password" placeholder="••••••••" required autocomplete="current-password" />
-                    <button type="button" class="auth-toggle-pass" data-target="signin-password" aria-label="Mostrar contraseña">Show</button>
+                    <button type="button" class="auth-toggle-pass" data-target="signin-password" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button>
                   </div>
                 </div>
                 <button type="submit" class="btn btn-primary auth-submit-btn">Entrar</button>
               </form>
 
-              <div id="auth-error-signin" class="auth-error hidden"></div>
+              <div id="auth-error-signin" class="auth-error hidden" role="alert"></div>
 
               <button class="auth-link-btn" id="show-reset">¿Olvidaste tu contraseña?</button>
 
@@ -259,13 +256,13 @@ const Auth = (() => {
                   <label class="form-label">Contraseña</label>
                   <div class="auth-password-wrap">
                     <input id="signup-password" class="form-input" type="password" placeholder="Mín. 6 caracteres" required autocomplete="new-password" />
-                    <button type="button" class="auth-toggle-pass" data-target="signup-password" aria-label="Mostrar contraseña">Show</button>
+                    <button type="button" class="auth-toggle-pass" data-target="signup-password" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button>
                   </div>
                 </div>
                 <button type="submit" class="btn btn-primary auth-submit-btn">Registrarse</button>
               </form>
 
-              <div id="auth-error-signup" class="auth-error hidden"></div>
+              <div id="auth-error-signup" class="auth-error hidden" role="alert"></div>
               <div id="auth-success-signup" class="auth-success-banner hidden">
                 <p class="auth-success-text"></p>
               </div>
@@ -286,7 +283,7 @@ const Auth = (() => {
                 <button type="submit" class="btn btn-primary auth-submit-btn">Enviar instrucciones</button>
               </form>
 
-              <div id="auth-error-reset" class="auth-error hidden"></div>
+              <div id="auth-error-reset" class="auth-error hidden" role="alert"></div>
               <div id="auth-success-reset" class="auth-success-banner hidden">
                 <p class="auth-success-text"></p>
               </div>
@@ -314,8 +311,11 @@ const Auth = (() => {
     document.querySelectorAll('.auth-toggle-pass').forEach(btn => {
       btn.addEventListener('click', () => {
         const input = document.getElementById(btn.dataset.target);
-        input.type = input.type === 'password' ? 'text' : 'password';
-        btn.textContent = input.type === 'password' ? 'Show' : 'Hide';
+        const reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        btn.textContent = reveal ? 'Ocultar' : 'Mostrar';
+        btn.setAttribute('aria-label', reveal ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        btn.setAttribute('aria-pressed', String(reveal));
       });
     });
   }

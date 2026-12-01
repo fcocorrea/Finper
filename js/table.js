@@ -114,12 +114,14 @@ const TableView = (() => {
     columns.forEach(col => {
       const isActive = _sortKey === col.key;
       const indicator = isActive
-        ? `<span class="sort-indicator active">${_sortDir === 'asc' ? '▲' : '▼'}</span>`
-        : `<span class="sort-indicator">⇅</span>`;
+        ? `<span class="sort-indicator active" aria-hidden="true">${_sortDir === 'asc' ? '▲' : '▼'}</span>`
+        : `<span class="sort-indicator" aria-hidden="true">⇅</span>`;
+      const ariaSort = isActive ? (_sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
       const filterVal = (_filters[col.key] || '').replace(/"/g, '&quot;');
-      html += `<th data-col-key="${col.key}">
-        <div class="th-sort">${col.label}${indicator}</div>
-        <input class="col-filter" data-col-key="${col.key}" placeholder="Filtrar..." value="${filterVal}" />
+      const numClass = col.type === 'currency' ? ' class="num"' : '';
+      html += `<th data-col-key="${col.key}" aria-sort="${ariaSort}"${numClass}>
+        <button type="button" class="th-sort">${col.label}${indicator}</button>
+        <input class="col-filter" data-col-key="${col.key}" placeholder="Filtrar..." aria-label="Filtrar ${col.label}" value="${filterVal}" />
       </th>`;
     });
 
@@ -129,9 +131,10 @@ const TableView = (() => {
       html += `<tr><td colspan="${columns.length}" class="table-no-results">Sin resultados para los filtros aplicados</td></tr>`;
     } else {
       sorted.forEach(row => {
-        html += `<tr class="data-row" data-id="${row.id}">`;
+        html += `<tr class="data-row" data-id="${row.id}" tabindex="0">`;
         columns.forEach(col => {
-          html += `<td>${_displayValue(row, col)}</td>`;
+          const numClass = col.type === 'currency' ? ' class="num"' : '';
+          html += `<td${numClass}>${_displayValue(row, col)}</td>`;
         });
         html += `</tr>`;
       });
@@ -167,10 +170,18 @@ const TableView = (() => {
       });
     });
 
-    container.querySelector('#data-table').addEventListener('click', (e) => {
+    const table = container.querySelector('#data-table');
+    table.addEventListener('click', (e) => {
       if (e.target.classList.contains('col-filter')) return;
       const row = e.target.closest('tr[data-id]');
       if (!row) return;
+      openEditRow(dataType, row.dataset.id);
+    });
+    table.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const row = e.target.closest('tr[data-id]');
+      if (!row || e.target !== row) return;
+      e.preventDefault();
       openEditRow(dataType, row.dataset.id);
     });
   }
@@ -247,7 +258,7 @@ const TableView = (() => {
   function renderDrillBadge(drillFilter) {
     return `<div class="drill-filter-badge">
       Filtro activo: <strong>${drillFilter.label || drillFilter.value}</strong>
-      <button class="btn-icon btn-ghost" id="clear-drill-filter" title="Quitar filtro">✕</button>
+      <button class="btn-icon btn-ghost" id="clear-drill-filter" aria-label="Quitar filtro"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
     </div>`;
   }
 
@@ -261,9 +272,17 @@ const TableView = (() => {
   }
 
   function _bindPivotDrill(container) {
-    container.querySelector('.pivot-table').addEventListener('click', (e) => {
+    const table = container.querySelector('.pivot-table');
+    table.addEventListener('click', (e) => {
       const cell = e.target.closest('.pivot-drillable');
       if (cell) App.drillDown(cell.dataset.drillKey, cell.dataset.drillValue);
+    });
+    table.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const cell = e.target.closest('.pivot-drillable');
+      if (!cell) return;
+      e.preventDefault();
+      App.drillDown(cell.dataset.drillKey, cell.dataset.drillValue);
     });
   }
 
@@ -284,15 +303,15 @@ const TableView = (() => {
 
     let html = `<div class="table-wrapper fade-in"><table class="data-table pivot-table"><thead><tr>
       <th>${rowLabel}</th>
-      ${monthLabels.map(l => `<th>${l}</th>`).join('')}
-      ${isRange ? '<th>Total</th>' : ''}
-      <th>% del Total</th>
+      ${monthLabels.map(l => `<th class="num">${l}</th>`).join('')}
+      ${isRange ? '<th class="num">Total</th>' : ''}
+      <th class="num">% del Total</th>
     </tr></thead><tbody>`;
 
     rows.forEach(([name, amounts]) => {
       const rowTotal = amounts.reduce((a, b) => a + b, 0);
       html += `<tr>
-        <td class="pivot-drillable" data-drill-key="${drillKey}" data-drill-value="${name}"><strong>${name}</strong></td>
+        <td class="pivot-drillable" tabindex="0" data-drill-key="${drillKey}" data-drill-value="${name}"><strong>${name}</strong></td>
         ${amounts.map(a => `<td class="pivot-cell-value">${UI.formatCLP(a)}</td>`).join('')}
         ${isRange ? `<td class="pivot-cell-value"><strong>${UI.formatCLP(rowTotal)}</strong></td>` : ''}
         <td class="pivot-cell-value pivot-pct">${_pct(rowTotal, grandTotal)}</td>
@@ -375,12 +394,12 @@ const TableView = (() => {
     const grandTotal = Object.values(pivot).reduce((a, b) => a + b, 0);
 
     let html = `<div class="table-wrapper fade-in"><table class="data-table pivot-table">
-      <thead><tr><th>Persona</th><th>Tipo</th><th>Total</th><th>% del Total</th></tr></thead><tbody>`;
+      <thead><tr><th>Persona</th><th>Tipo</th><th class="num">Total</th><th class="num">% del Total</th></tr></thead><tbody>`;
 
     Object.entries(pivot).sort((a, b) => b[1] - a[1]).forEach(([key, total]) => {
       const [persona, tipo] = key.split('|||');
       html += `<tr>
-        <td class="pivot-drillable" data-drill-key="persona" data-drill-value="${persona}"><strong>${persona}</strong></td>
+        <td class="pivot-drillable" tabindex="0" data-drill-key="persona" data-drill-value="${persona}"><strong>${persona}</strong></td>
         <td><span class="badge ${tipo === 'Cuentas por cobrar' ? 'badge-success' : 'badge-primary'}">${tipo}</span></td>
         <td class="pivot-cell-value">${UI.formatCLP(total)}</td>
         <td class="pivot-cell-value pivot-pct">${_pct(total, grandTotal)}</td>

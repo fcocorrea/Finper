@@ -7,6 +7,11 @@
   <title>Finper — Finanzas Personales</title>
   <meta name="description"
     content="Plataforma de finanzas personales para registrar ingresos, gastos, cuentas por cobrar y cuentas por pagar.">
+  <meta name="theme-color" content="#2748c9">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232748c9'/%3E%3Cpath d='M20.5 10.5c-.9-1.2-2.5-1.9-4.5-1.9-2.7 0-4.5 1.3-4.5 3.4 0 4.6 9 2.3 9 7 0 2.2-1.9 3.6-4.7 3.6-2.1 0-3.9-.8-4.9-2.2M16 6.5v2.1m0 14.8v2.1' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -19,124 +24,149 @@
 </head>
 
 <body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-summary" viewBox="0 0 24 24"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z" /></symbol>
+    <symbol id="i-expenses" viewBox="0 0 24 24"><path d="M12 4v13m0 0-5-5m5 5 5-5M5 21h14" /></symbol>
+    <symbol id="i-incomes" viewBox="0 0 24 24"><path d="M12 20V7m0 0-5 5m5-5 5 5M5 3h14" /></symbol>
+    <symbol id="i-accounts" viewBox="0 0 24 24"><path d="M7 7h12m0 0-3-3m3 3-3 3M17 17H5m0 0 3-3m-3 3 3 3" /></symbol>
+    <symbol id="i-savings" viewBox="0 0 24 24"><path d="M5 11a7 6 0 0 1 7-6h3l2-2v3.2A6 6 0 0 1 20 11v3l-2 1v3h-3v-1.5H9V18H6v-3l-1-1zM15 10h.01" /></symbol>
+    <symbol id="i-budget" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 1 9-9M12 7v5l3 2M17 21v-6m0 0 2 2m-2-2-2 2" /></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01" /></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M5 5h14v15H5zM5 10h14M9 3v4m6-4v4" /></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" /></symbol>
+    <symbol id="i-pivot" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M10 5v14M14 14h4" /></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10m5 10V4m5 16v-7m5 7H3" /></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
   <!-- ===== AUTH VIEW ===== -->
   <div id="auth-view" class="auth-view active">
     <div id="auth-content"></div>
   </div>
 
   <!-- ===== APP CONTAINER ===== -->
-  <div id="app-container" class="app-container hidden">
+  <div id="app-container" class="app-shell hidden">
 
-    <!-- ===== NAVBAR ===== -->
-    <nav class="navbar">
-      <div class="navbar-brand">
-        <div class="logo-icon">$</div>
-        <span>Finper — Finanzas Personales</span>
+    <!-- ===== SIDEBAR (desktop) / TAB BAR (mobile) ===== -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="logo-icon" aria-hidden="true">$</span>
+        <span class="brand-name">Finper</span>
       </div>
-      <div class="navbar-actions">
-        <div class="dropdown">
-          <button class="btn btn-primary" id="btn-add">Añadir <span class="dropdown-caret">▼</span></button>
-          <div class="dropdown-content">
-            <a href="#" id="dropdown-add-income">Ingreso</a>
-            <a href="#" id="dropdown-add-expense">Gasto</a>
-            <a href="#" id="dropdown-add-account">Cuenta</a>
-            <a href="#" id="dropdown-add-savings">Ahorro</a>
+      <nav class="sidebar-nav" id="data-type-toggle" aria-label="Secciones">
+        <button class="nav-item" data-type="resumen"><svg class="icon" aria-hidden="true"><use href="#i-summary" /></svg><span>Resumen</span></button>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <button class="nav-item active" data-type="expenses"><svg class="icon" aria-hidden="true"><use href="#i-expenses" /></svg><span>Gastos</span></button>
+        <button class="nav-item" data-type="incomes"><svg class="icon" aria-hidden="true"><use href="#i-incomes" /></svg><span>Ingresos</span></button>
+        <button class="nav-item" data-type="accounts"><svg class="icon" aria-hidden="true"><use href="#i-accounts" /></svg><span>Cuentas</span></button>
+        <button class="nav-item" data-type="savings"><svg class="icon" aria-hidden="true"><use href="#i-savings" /></svg><span>Ahorros</span></button>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <button class="nav-item" data-type="presupuesto"><svg class="icon" aria-hidden="true"><use href="#i-budget" /></svg><span>Presupuesto</span></button>
+      </nav>
+    </aside>
+
+    <div class="app-main">
+
+      <!-- ===== TOPBAR ===== -->
+      <header class="topbar">
+        <h1 class="page-title" id="page-title">Gastos</h1>
+        <div class="topbar-actions">
+          <div class="menu" data-menu>
+            <button class="btn btn-primary" id="btn-add" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-add">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg><span>Añadir</span>
+            </button>
+            <div class="menu-panel" id="menu-add" role="menu" aria-label="Añadir registro" hidden>
+              <button class="menu-item" role="menuitem" id="dropdown-add-expense">Gasto</button>
+              <button class="menu-item" role="menuitem" id="dropdown-add-income">Ingreso</button>
+              <button class="menu-item" role="menuitem" id="dropdown-add-account">Cuenta</button>
+              <button class="menu-item" role="menuitem" id="dropdown-add-savings">Ahorro</button>
+            </div>
           </div>
-        </div>
-        <div class="dropdown">
-          <button class="btn btn-outline" id="btn-edit">Edición <span class="dropdown-caret">▼</span></button>
-          <div class="dropdown-content">
-            <a href="#" id="dropdown-edit-income">Ingreso</a>
-            <a href="#" id="dropdown-edit-expense">Gastos</a>
-            <a href="#" id="dropdown-edit-account">Cuenta</a>
-            <a href="#" id="dropdown-edit-savings">Ahorro</a>
-          </div>
-        </div>
-        <div class="dropdown">
-          <button class="btn btn-outline" id="btn-archivo">Archivo <span class="dropdown-caret">▼</span></button>
-          <div class="dropdown-content">
-            <a href="#" id="dropdown-archivo-importar">Importar</a>
-            <div class="dropdown-divider"></div>
-            <a href="#" id="dropdown-archivo-descargar">Descargar</a>
-            <a href="#" id="dropdown-archivo-facturacion">Fecha Facturación</a>
-          </div>
-        </div>
-      </div>
-    </nav>
-
-    <!-- ===== TOOLBAR ===== -->
-    <div class="main-content">
-      <div class="toolbar">
-        <!-- Data Type -->
-        <div class="toolbar-group" id="data-type-toggle">
-          <button class="toggle-btn" data-type="resumen">Resumen</button>
-          <button class="toggle-btn active" data-type="expenses">Gastos</button>
-          <button class="toggle-btn" data-type="incomes">Ingresos</button>
-          <button class="toggle-btn" data-type="accounts">Cuentas</button>
-          <button class="toggle-btn" data-type="savings">Ahorros</button>
-          <button class="toggle-btn" data-type="presupuesto">Presupuesto</button>
-        </div>
-
-        <div class="toolbar-separator"></div>
-
-        <!-- View Mode -->
-        <div class="toolbar-group" id="view-mode-toggle">
-          <button class="toggle-btn" data-view="dashboard">Dashboard</button>
-          <button class="toggle-btn active" data-view="table">Tabla</button>
-          <button class="toggle-btn" data-view="pivot">Tabla Dinámica</button>
-        </div>
-
-        <div class="toolbar-separator" id="view-mode-separator"></div>
-
-        <!-- Month Picker -->
-        <div class="month-picker-wrap">
-          <div class="month-picker">
-            <button class="btn-icon btn-ghost" id="month-prev">&lt;</button>
-            <span class="month-display" id="month-display">Mayo 2026</span>
-            <button class="btn-icon btn-ghost" id="month-next">&gt;</button>
-          </div>
-          <div class="date-mode-toggle" id="date-mode-toggle">
-            <button class="date-mode-btn" id="date-mode-btn">Mes gasto</button>
-            <div class="date-mode-menu" id="date-mode-menu">
-              <button class="date-mode-option" data-mode="mesPago">Mes Pago</button>
-              <button class="date-mode-option active" data-mode="fecha">Mes gasto</button>
+          <div class="menu" data-menu>
+            <button class="btn btn-outline btn-icon" id="btn-more" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-more" aria-label="Más opciones">
+              <svg class="icon" aria-hidden="true"><use href="#i-more" /></svg>
+            </button>
+            <div class="menu-panel menu-panel-end" id="menu-more" role="menu" aria-label="Más opciones" hidden>
+              <span class="menu-heading" id="menu-edit-heading">Editar columnas y categorías</span>
+              <div role="group" aria-labelledby="menu-edit-heading">
+                <button class="menu-item" role="menuitem" id="dropdown-edit-expense">Gastos</button>
+                <button class="menu-item" role="menuitem" id="dropdown-edit-income">Ingresos</button>
+                <button class="menu-item" role="menuitem" id="dropdown-edit-account">Cuentas</button>
+                <button class="menu-item" role="menuitem" id="dropdown-edit-savings">Ahorros</button>
+              </div>
+              <div class="menu-divider" role="separator"></div>
+              <span class="menu-heading" id="menu-file-heading">Archivo</span>
+              <div role="group" aria-labelledby="menu-file-heading">
+                <button class="menu-item" role="menuitem" id="dropdown-archivo-importar">Importar datos</button>
+                <button class="menu-item" role="menuitem" id="dropdown-archivo-descargar">Descargar datos</button>
+                <button class="menu-item" role="menuitem" id="dropdown-archivo-facturacion">Fecha de facturación</button>
+              </div>
             </div>
           </div>
         </div>
+      </header>
 
-        <div class="toolbar-separator"></div>
+      <main class="main-content" id="main">
 
-        <!-- Range Picker -->
-        <div class="range-picker-wrapper" id="range-picker-wrapper">
-          <div class="toggle-group">
-            <button class="toggle-btn" id="range-picker-btn">Meses</button>
+        <!-- ===== TOOLBAR ===== -->
+        <div class="toolbar">
+          <div class="toolbar-period">
+            <div class="month-picker" role="group" aria-label="Mes">
+              <button class="btn-icon btn-ghost" id="month-prev" aria-label="Mes anterior"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left" /></svg></button>
+              <span class="month-display" id="month-display" aria-live="polite">Mayo 2026</span>
+              <button class="btn-icon btn-ghost" id="month-next" aria-label="Mes siguiente"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button>
+            </div>
+
+            <label class="select-compact">
+              <span class="visually-hidden">Mes usado para filtrar</span>
+              <select id="date-mode-select">
+                <option value="fecha" selected>Mes del gasto</option>
+                <option value="mesPago">Mes de pago</option>
+              </select>
+            </label>
+
+            <div class="range-picker-wrapper" id="range-picker-wrapper">
+              <button class="btn btn-outline" id="range-picker-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="range-popover">
+                <svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg><span id="range-picker-label">Rango de meses</span>
+              </button>
+              <div class="range-popover hidden" id="range-popover" role="dialog" aria-label="Rango de meses"></div>
+            </div>
           </div>
-          <div class="range-popover hidden" id="range-popover"></div>
+
+          <!-- Global Search (solo visible en "Resumen") -->
+          <div class="search-wrap hidden" id="search-wrap">
+            <input class="search-input" id="global-search" type="search" autocomplete="off"
+              placeholder="Buscar gastos, ingresos, cuentas..." aria-label="Buscar movimientos" />
+          </div>
+
+          <!-- View Mode -->
+          <div class="segmented" id="view-mode-toggle" role="group" aria-label="Tipo de vista">
+            <button class="segmented-btn" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg><span>Dashboard</span></button>
+            <button class="segmented-btn active" data-view="table"><svg class="icon" aria-hidden="true"><use href="#i-table" /></svg><span>Tabla</span></button>
+            <button class="segmented-btn" data-view="pivot"><svg class="icon" aria-hidden="true"><use href="#i-pivot" /></svg><span>Dinámica</span></button>
+          </div>
         </div>
 
-        <div class="toolbar-separator hidden" id="search-separator"></div>
-
-        <!-- Global Search (solo visible en "Resumen") -->
-        <div class="search-wrap hidden" id="search-wrap">
-          <input class="search-input" id="global-search" type="text" autocomplete="off"
-            placeholder="Buscar gastos, ingresos, cuentas..." aria-label="Buscar movimientos" />
-        </div>
-      </div>
-
-      <!-- ===== VIEWS ===== -->
-      <div id="view-dashboard"></div>
-      <div id="view-table" class="hidden"></div>
-      <div id="view-pivot" class="hidden"></div>
-      <div id="view-search" class="hidden"></div>
+        <!-- ===== VIEWS ===== -->
+        <div id="view-dashboard"></div>
+        <div id="view-table" class="hidden"></div>
+        <div id="view-pivot" class="hidden"></div>
+        <div id="view-search" class="hidden"></div>
+      </main>
     </div>
   </div>
 
   <!-- ===== MODAL: ADD ===== -->
   <div class="modal-overlay" id="modal-add">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
       <div class="modal-header">
         <h2 class="modal-title" id="add-modal-title">Añadir Registro</h2>
-        <button class="modal-close">✕</button>
+        <button class="modal-close" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
       </div>
       <div id="add-content"></div>
     </div>
@@ -144,10 +174,10 @@
 
   <!-- ===== MODAL: EDITOR ===== -->
   <div class="modal-overlay" id="modal-editor">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editor-modal-title">
       <div class="modal-header">
-        <h2 class="modal-title">Edición</h2>
-        <button class="modal-close">✕</button>
+        <h2 class="modal-title" id="editor-modal-title">Edición</h2>
+        <button class="modal-close" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
       </div>
       <div id="editor-content"></div>
     </div>
@@ -155,10 +185,10 @@
 
   <!-- ===== MODAL: IMPORT ===== -->
   <div class="modal-overlay" id="modal-import">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
       <div class="modal-header">
-        <h2 class="modal-title">Importar Datos</h2>
-        <button class="modal-close">✕</button>
+        <h2 class="modal-title" id="import-modal-title">Importar Datos</h2>
+        <button class="modal-close" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
       </div>
       <div id="import-content"></div>
     </div>
@@ -166,10 +196,10 @@
 
   <!-- ===== MODAL: DOWNLOAD ===== -->
   <div class="modal-overlay" id="modal-download">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="download-modal-title">
       <div class="modal-header">
-        <h2 class="modal-title">Descargar Datos</h2>
-        <button class="modal-close">✕</button>
+        <h2 class="modal-title" id="download-modal-title">Descargar Datos</h2>
+        <button class="modal-close" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
       </div>
       <div id="download-content"></div>
     </div>
@@ -177,10 +207,10 @@
 
   <!-- ===== MODAL: DELETE ===== -->
   <div class="modal-overlay" id="modal-delete">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
       <div class="modal-header">
-        <h2 class="modal-title">Eliminar Datos</h2>
-        <button class="modal-close">✕</button>
+        <h2 class="modal-title" id="delete-modal-title">Eliminar Datos</h2>
+        <button class="modal-close" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
       </div>
       <div id="delete-content"></div>
     </div>
@@ -188,10 +218,10 @@
 
   <!-- ===== MODAL: BILLING DATE ===== -->
   <div class="modal-overlay" id="modal-billing">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="billing-modal-title">
       <div class="modal-header">
-        <h2 class="modal-title">Fecha de Facturación</h2>
-        <button class="modal-close">✕</button>
+        <h2 class="modal-title" id="billing-modal-title">Fecha de Facturación</h2>
+        <button class="modal-close" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
       </div>
       <div id="billing-content"></div>
     </div>
@@ -199,23 +229,23 @@
 
   <!-- ===== MODAL: EDIT ROW ===== -->
   <div class="modal-overlay" id="modal-edit-row">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-row-modal-title">
       <div class="modal-header">
-        <h2 class="modal-title">Editar Registro</h2>
-        <button class="modal-close">✕</button>
+        <h2 class="modal-title" id="edit-row-modal-title">Editar Registro</h2>
+        <button class="modal-close" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
       </div>
       <div id="edit-row-form"></div>
       <div class="modal-footer">
         <button class="btn btn-danger" id="edit-row-delete">Eliminar</button>
-<button class="btn btn-primary" id="edit-row-save">Guardar</button>
+        <button class="btn btn-primary" id="edit-row-save">Guardar</button>
       </div>
     </div>
   </div>
 
   <!-- ===== CONFIRM DIALOG ===== -->
   <div class="confirm-overlay" id="confirm-overlay">
-    <div class="confirm-dialog">
-      <div class="confirm-icon">!</div>
+    <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <div class="confirm-icon" aria-hidden="true">!</div>
       <h3 class="confirm-title" id="confirm-title">¿Estás seguro?</h3>
       <p class="confirm-message" id="confirm-message">Esta acción no se puede deshacer.</p>
       <div class="confirm-actions">
@@ -226,7 +256,7 @@
   </div>
 
   <!-- ===== TOAST CONTAINER ===== -->
-  <div class="toast-container" id="toast-container"></div>
+  <div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
 
   <!-- ===== JS MODULES ===== -->
   <script src="js/store.js"></script>

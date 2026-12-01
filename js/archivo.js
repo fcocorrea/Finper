@@ -30,7 +30,7 @@ const Archivo = (() => {
     const billing = Store.getBillingDate();
 
     content.innerHTML = `
-      <p class="form-label" style="margin-bottom:var(--space-4)">
+      <p class="form-label mb-4">
         Ingresa la próxima fecha en que tu tarjeta de crédito factura. Los gastos con
         tarjeta calcularán su mes de pago desde esa fecha.
       </p>
@@ -100,7 +100,7 @@ const Archivo = (() => {
     const content = document.getElementById(`${mode}-content`);
 
     content.innerHTML = `
-      <p class="form-label" style="margin-bottom:var(--space-4)">
+      <p class="form-label mb-4">
         ${isDelete ? 'Selecciona los datos a eliminar:' : 'Selecciona los datos a descargar:'}
       </p>
       <div class="checkbox-group">

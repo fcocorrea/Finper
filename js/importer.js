@@ -19,13 +19,13 @@ const Importer = (() => {
           <option value="savings">Ahorros / Inversiones</option>
         </select>
       </div>
-      <div class="file-drop" id="file-drop-zone">
+      <div class="file-drop" id="file-drop-zone" role="button" tabindex="0" aria-label="Seleccionar archivo para importar">
         <div class="file-drop-icon"></div>
         <div class="file-drop-text">Arrastra un archivo <strong>.csv</strong> o <strong>.xlsx</strong> aquí<br>o haz clic para seleccionar</div>
-        <input type="file" id="import-file-input" accept=".csv,.xlsx,.xls" style="display:none" />
+        <input type="file" id="import-file-input" class="hidden" accept=".csv,.xlsx,.xls" />
       </div>
-      <div id="import-preview" style="margin-top:var(--space-4)"></div>
-      <div id="import-actions" class="hidden" style="margin-top:var(--space-4);display:flex;gap:var(--space-3);justify-content:flex-end">
+      <div id="import-preview" class="mt-4"></div>
+      <div id="import-actions" class="hidden import-actions">
         <button class="btn btn-primary" id="import-confirm">Importar datos</button>
       </div>
     `;
@@ -34,6 +34,11 @@ const Importer = (() => {
     const fileInput = document.getElementById('import-file-input');
 
     dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      fileInput.click();
+    });
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
     dropZone.addEventListener('drop', (e) => {
@@ -201,8 +206,8 @@ const Importer = (() => {
         </div>`;
       }
 
-      html += `<p style="margin-bottom:var(--space-2);color:var(--color-accent);font-weight:600">${mapped.length} registros listos para importar</p>`;
-      html += `<div class="table-wrapper" style="max-height:250px;overflow-y:auto"><table class="data-table"><thead><tr>`;
+      html += `<p class="import-ready">${mapped.length} registros listos para importar</p>`;
+      html += `<div class="table-wrapper is-scroll-sm"><table class="data-table"><thead><tr>`;
       columns.forEach(c => { html += `<th>${c.label}</th>`; });
       html += `</tr></thead><tbody>`;
       mapped.slice(0, 10).forEach(r => {
@@ -211,7 +216,7 @@ const Importer = (() => {
         html += `</tr>`;
       });
       if (mapped.length > 10) {
-        html += `<tr><td colspan="${columns.length}" style="text-align:center;color:var(--color-muted)">... y ${mapped.length - 10} más</td></tr>`;
+        html += `<tr><td colspan="${columns.length}" class="import-more">... y ${mapped.length - 10} más</td></tr>`;
       }
       html += `</tbody></table></div>`;
       preview.innerHTML = html;
@@ -247,7 +252,7 @@ const Importer = (() => {
     preview.innerHTML = `
       <div class="import-banner import-banner--error">
         <strong>${message}</strong>
-        ${detail ? `<div style="margin-top:var(--space-2);line-height:1.7">${detail}</div>` : ''}
+        ${detail ? `<div class="import-detail">${detail}</div>` : ''}
       </div>
     `;
     const actions = document.getElementById('import-actions');

@@ -4,17 +4,17 @@ Guidance for AI agents (opencode) working with this repository.
 
 ## Project Overview
 
-**Finper** is a personal finance SPA for tracking expenses, incomes, and accounts. It runs entirely in the browser using vanilla JavaScript, HTML5, and CSS3 — no build step, no server, no npm.
+**Finper** is a personal finance SPA for tracking expenses, incomes, accounts, and savings. It runs in the browser using vanilla JavaScript, HTML5, and CSS3 — no build step and no npm dependencies. Auth and cross-device sync go through Supabase (`auth.js`, `sync.js`).
 
 ## Running the Application
 
-Open `index.html` directly in a browser, or use a static server:
+Serve the folder with a static server and sign in with a Supabase account:
 
 ```
 npx serve
 ```
 
-All data is persisted in browser localStorage — nothing server-side.
+Data is written to browser localStorage first and replicated to Supabase in the background (`Sync`). The app shows the login view until `Auth.checkSession()` finds a session.
 
 ## Architecture
 
@@ -34,8 +34,11 @@ const ModuleName = (() => {
 | Module | Responsibility |
 |---|---|
 | `store.js` | Data layer — localStorage CRUD, filtering, aggregation, suggestions |
-| `ui.js` | Utilities — toasts, modals, date/currency formatting |
-| `app.js` | State orchestrator — routes to views, binds navbar/toolbar |
+| `ui.js` | Utilities — toasts, modals (focus management, Escape, focus trap), menus, label linking, date/currency formatting |
+| `auth.js` | Supabase email/password auth and the login/signup/reset views |
+| `sync.js` | Hybrid sync — pushes writes to Supabase, pulls on start |
+| `archivo.js` | Import / download / delete / billing-date modals |
+| `app.js` | State orchestrator — routes to views, binds sidebar nav and toolbar |
 | `dashboard.js` | Metrics + Chart.js charts (line and bar) |
 | `table.js` | Table view and pivot cross-tabulation |
 | `search.js` | Global keyword search across all record types (toolbar input + results table) |
@@ -50,7 +53,9 @@ Central state lives in `App.state`:
 { dataType: 'expenses'|'incomes'|'accounts', viewMode: 'dashboard'|'table'|'pivot', month, year }
 ```
 
-After any data mutation, call `App.refresh()` to re-render.
+After any data mutation, call `App.refresh()` to re-render. `App.refresh()` also syncs the sidebar (`aria-current`), the view toggle, and the page title from `state` — never toggle `.active` on nav buttons by hand.
+
+`dataType` also accepts `'resumen'` and `'presupuesto'`, which are dashboard-only (the view toggle is hidden).
 
 ### Data Model (localStorage)
 
@@ -81,15 +86,21 @@ Currency values are stored as integers (e.g., `50000` = $50,000 CLP). Parse with
 
 ## CSS Design System
 
-All design tokens are CSS variables defined in `styles.css`:
+All design tokens are CSS variables defined in `styles.css` (sections: tokens · base · layout · controls · data · forms · overlays · auth · responsive). Use tokens, never literal colors — dark mode (`prefers-color-scheme`) only works if everything goes through them.
 
-- Colors: `--color-primary`, `--color-accent`, `--color-success`, `--color-danger`, `--color-warning`
-- Spacing: `--space-1` (0.25rem) … `--space-12` (3rem)
-- Typography: `--text-xs` … `--text-3xl`, `--font-family` (Inter)
-- Radius: `--radius-sm` … `--radius-full`
-- Transitions: `--transition-fast` (150ms), `--transition-base` (250ms), `--transition-slow` (400ms)
+- Surfaces/text: `--color-bg`, `--color-surface`, `--color-surface-2`, `--color-border`, `--color-text`, `--color-muted`
+- Brand: `--color-primary` (+ `-hover`, `-soft`, `--color-on-primary`), `--color-accent`
+- Semantic text: `--color-success`, `--color-danger`, `--color-warning` (AA-safe on surfaces). For bar/chart fills use `--fill-success|warning|danger`
+- Charts: `--chart-income`, `--chart-expense`, `--chart-savings`, `--chart-grid` — `dashboard.js` reads them through its `T` object on every render
+- Spacing: `--space-1` (0.25rem) … `--space-12` (3rem), `--gutter`
+- Typography: `--text-xs` … `--text-3xl`, `--font-family` (IBM Plex Sans). Amounts and months use `font-variant-numeric: tabular-nums`
+- Radius: `--radius-sm` … `--radius-full`; transitions: `--transition-fast`, `--transition-base`
 
-Key layout classes: `.btn`, `.modal`, `.modal-overlay.active`, `.toast`, `.form-group`, `.metric-card`, `.data-table`, `.hidden` (display: none).
+Layout: `.app-shell` = `.sidebar` (nav; becomes an icon rail ≤1099px and a bottom tab bar ≤767px) + `.app-main` (`.topbar` with the page `h1`, then `.main-content` with `.toolbar`).
+
+Key classes: `.btn`, `.menu` / `.menu-panel` / `.menu-item`, `.segmented`, `.nav-item`, `.modal`, `.modal-overlay.active`, `.toast`, `.form-group`, `.metric-card`, `.data-table` (`td.num` / `th.num` right-align amounts), `.manage-list`, `.hidden` (display: none), `.visually-hidden`.
+
+Do not add inline `style="..."` in JS templates (only data-driven values such as a progress-bar `width`); add a class to `styles.css` instead.
 
 ## Key Conventions
 

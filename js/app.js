@@ -34,16 +34,46 @@ const App = (() => {
     return result;
   }
 
+  const _PAGE_TITLES = {
+    resumen: 'Resumen',
+    expenses: 'Gastos',
+    incomes: 'Ingresos',
+    accounts: 'Cuentas',
+    savings: 'Ahorros',
+    presupuesto: 'Presupuesto',
+  };
+
   async function init() {
     if (_initialized) return;
     _initialized = true;
+    UI.bindMenus();
     bindNavbar();
     bindToolbar();
     bindRangePicker();
     bindCloseModals();
     Search.init();
+    // Los gráficos leen sus colores del tema: se vuelven a dibujar al cambiar de claro a oscuro.
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => refresh());
     await Store.init();
     refresh();
+  }
+
+  // Refleja state.dataType / state.viewMode en la navegación y el título de página.
+  function _syncNav() {
+    document.querySelectorAll('#data-type-toggle [data-type]').forEach(btn => {
+      const isActive = btn.dataset.type === state.dataType;
+      btn.classList.toggle('active', isActive);
+      if (isActive) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('#view-mode-toggle [data-view]').forEach(btn => {
+      const isActive = btn.dataset.view === state.viewMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
+    const title = _PAGE_TITLES[state.dataType] || '';
+    document.getElementById('page-title').textContent = title;
+    document.title = `${title} — Finper`;
   }
 
   function refresh() {
@@ -53,13 +83,12 @@ const App = (() => {
     // "Resumen" and "Presupuesto" are dashboard-only overviews — no table/pivot representation.
     const isOverviewOnly = state.dataType === 'resumen' || state.dataType === 'presupuesto';
     document.getElementById('view-mode-toggle').classList.toggle('hidden', isOverviewOnly);
-    document.getElementById('view-mode-separator').classList.toggle('hidden', isOverviewOnly);
     if (isOverviewOnly) state.viewMode = 'dashboard';
 
     // El buscador es global, pero vive solo en "Resumen" para no saturar la toolbar.
-    const hideSearch = state.dataType !== 'resumen';
-    document.getElementById('search-wrap').classList.toggle('hidden', hideSearch);
-    document.getElementById('search-separator').classList.toggle('hidden', hideSearch);
+    document.getElementById('search-wrap').classList.toggle('hidden', state.dataType !== 'resumen');
+
+    _syncNav();
 
     const { dataType, viewMode } = state;
     const months = getActiveMonths();
@@ -132,11 +161,9 @@ const App = (() => {
 
   // ---------- TOOLBAR ----------
   function bindToolbar() {
-    // Data type toggles
-    document.querySelectorAll('#data-type-toggle .toggle-btn').forEach(btn => {
+    // Data type navigation
+    document.querySelectorAll('#data-type-toggle [data-type]').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('#data-type-toggle .toggle-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
         state.dataType = btn.dataset.type;
         state.drillFilter = null;
         refresh();
@@ -144,26 +171,21 @@ const App = (() => {
     });
 
     // View mode toggles
-    document.querySelectorAll('#view-mode-toggle .toggle-btn').forEach(btn => {
+    document.querySelectorAll('#view-mode-toggle [data-view]').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('#view-mode-toggle .toggle-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
         state.viewMode = btn.dataset.view;
         state.drillFilter = null;
         refresh();
       });
     });
 
-    // Date mode options
-    document.querySelectorAll('.date-mode-option').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.dateMode = btn.dataset.mode;
-        document.querySelectorAll('.date-mode-option').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById('date-mode-btn').textContent = btn.textContent;
-        state.drillFilter = null;
-        refresh();
-      });
+    // Date mode
+    const dateModeSelect = document.getElementById('date-mode-select');
+    dateModeSelect.value = state.dateMode;
+    dateModeSelect.addEventListener('change', () => {
+      state.dateMode = dateModeSelect.value;
+      state.drillFilter = null;
+      refresh();
     });
 
     // Month navigation
@@ -196,20 +218,12 @@ const App = (() => {
   function renderAddStep1() {
     const content = document.getElementById('add-content');
     content.innerHTML = `
-      <p class="form-label" style="margin-bottom:var(--space-4)">¿Qué deseas registrar?</p>
+      <p class="form-label mb-4">¿Qué deseas registrar?</p>
       <div class="type-selector">
-        <div class="type-card" data-add-type="incomes">
-          <div class="type-card-label">Ingreso</div>
-        </div>
-        <div class="type-card" data-add-type="expenses">
-          <div class="type-card-label">Gasto</div>
-        </div>
-        <div class="type-card" data-add-type="accounts">
-          <div class="type-card-label">Cuenta</div>
-        </div>
-        <div class="type-card" data-add-type="savings">
-          <div class="type-card-label">Ahorro / Inversión</div>
-        </div>
+        <button type="button" class="type-card" data-add-type="incomes"><span class="type-card-label">Ingreso</span></button>
+        <button type="button" class="type-card" data-add-type="expenses"><span class="type-card-label">Gasto</span></button>
+        <button type="button" class="type-card" data-add-type="accounts"><span class="type-card-label">Cuenta</span></button>
+        <button type="button" class="type-card" data-add-type="savings"><span class="type-card-label">Ahorro / Inversión</span></button>
       </div>
     `;
     content.querySelectorAll('.type-card').forEach(card => {
@@ -248,7 +262,7 @@ const App = (() => {
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" id="add-back">← Volver</button>
-          <button class="btn btn-outline btn-icon" id="add-save-continue" title="Guardar y agregar otro">+</button>
+          <button class="btn btn-outline btn-icon" id="add-save-continue" title="Guardar y agregar otro" aria-label="Guardar y agregar otro">+</button>
           <button class="btn btn-primary" id="add-save">Guardar</button>
         </div>
       `;
@@ -321,7 +335,7 @@ const App = (() => {
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" id="add-back">← Volver</button>
-          <button class="btn btn-outline btn-icon" id="add-save-continue" title="Guardar y agregar otro">+</button>
+          <button class="btn btn-outline btn-icon" id="add-save-continue" title="Guardar y agregar otro" aria-label="Guardar y agregar otro">+</button>
           <button class="btn btn-primary" id="add-save">Guardar</button>
         </div>
       `;
@@ -507,7 +521,7 @@ const App = (() => {
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" id="add-back">← Volver</button>
-          <button class="btn btn-outline btn-icon" id="add-save-continue" title="Guardar y agregar otro">+</button>
+          <button class="btn btn-outline btn-icon" id="add-save-continue" title="Guardar y agregar otro" aria-label="Guardar y agregar otro">+</button>
           <button class="btn btn-primary" id="add-save">Guardar</button>
         </div>
       `;
@@ -619,7 +633,7 @@ const App = (() => {
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" id="add-back">← Volver</button>
-          <button class="btn btn-outline btn-icon" id="add-save-continue" title="Guardar y agregar otro">+</button>
+          <button class="btn btn-outline btn-icon" id="add-save-continue" title="Guardar y agregar otro" aria-label="Guardar y agregar otro">+</button>
           <button class="btn btn-primary" id="add-save">Guardar</button>
         </div>
       `;
@@ -660,14 +674,27 @@ const App = (() => {
     const btn = document.getElementById('range-picker-btn');
     const popover = document.getElementById('range-popover');
 
+    const setOpen = (open) => {
+      popover.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', String(open));
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !popover.classList.contains('hidden')) {
+        setOpen(false);
+        btn.focus();
+      }
+    });
+
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!popover.classList.contains('hidden')) {
-        popover.classList.add('hidden');
+        setOpen(false);
         return;
       }
       popover.innerHTML = _renderRangePopover();
-      popover.classList.remove('hidden');
+      setOpen(true);
+      popover.querySelector('select')?.focus();
 
       document.getElementById('range-apply').addEventListener('click', () => {
         const fromMonth = parseInt(document.getElementById('range-from-month').value);
@@ -679,7 +706,7 @@ const App = (() => {
           return;
         }
         state.rangeMonths = _buildMonthRange(fromMonth, fromYear, toMonth, toYear);
-        popover.classList.add('hidden');
+        setOpen(false);
         _updateRangeButton();
         refresh();
       });
@@ -688,7 +715,7 @@ const App = (() => {
       if (clearBtn) {
         clearBtn.addEventListener('click', () => {
           state.rangeMonths = null;
-          popover.classList.add('hidden');
+          setOpen(false);
           _updateRangeButton();
           refresh();
         });
@@ -697,7 +724,7 @@ const App = (() => {
 
     document.addEventListener('click', (e) => {
       if (!document.getElementById('range-picker-wrapper').contains(e.target)) {
-        popover.classList.add('hidden');
+        setOpen(false);
       }
     });
   }
@@ -745,14 +772,15 @@ const App = (() => {
 
   function _updateRangeButton() {
     const btn = document.getElementById('range-picker-btn');
-    if (!btn) return;
+    const label = document.getElementById('range-picker-label');
+    if (!btn || !label) return;
     if (state.rangeMonths && state.rangeMonths.length > 0) {
       const first = state.rangeMonths[0];
       const last  = state.rangeMonths[state.rangeMonths.length - 1];
-      btn.textContent = `${_SHORT_MONTHS[first.month-1]} ${String(first.year).slice(-2)} – ${_SHORT_MONTHS[last.month-1]} ${String(last.year).slice(-2)}`;
+      label.textContent = `${_SHORT_MONTHS[first.month-1]} ${String(first.year).slice(-2)} – ${_SHORT_MONTHS[last.month-1]} ${String(last.year).slice(-2)}`;
       btn.classList.add('active');
     } else {
-      btn.textContent = 'Meses';
+      label.textContent = 'Rango de meses';
       btn.classList.remove('active');
     }
     const monthPrev = document.getElementById('month-prev');
@@ -765,9 +793,6 @@ const App = (() => {
   function drillDown(key, value) {
     state.drillFilter = { key, value };
     state.viewMode = 'table';
-    document.querySelectorAll('#view-mode-toggle .toggle-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.view === 'table');
-    });
     refresh();
   }
 
@@ -776,12 +801,6 @@ const App = (() => {
     state.dataType = 'expenses';
     state.viewMode = 'table';
     state.drillFilter = filter;
-    document.querySelectorAll('#data-type-toggle .toggle-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.type === 'expenses');
-    });
-    document.querySelectorAll('#view-mode-toggle .toggle-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.view === 'table');
-    });
     refresh();
   }
 
@@ -795,13 +814,13 @@ const App = (() => {
     document.querySelectorAll('.modal-close').forEach(btn => {
       btn.addEventListener('click', () => {
         const modal = btn.closest('.modal-overlay');
-        if (modal) modal.classList.remove('active');
+        if (modal) UI.closeModal(modal.id);
       });
     });
 
     document.querySelectorAll('.modal-overlay').forEach(overlay => {
       overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) overlay.classList.remove('active');
+        if (e.target === overlay) UI.closeModal(overlay.id);
       });
     });
   }

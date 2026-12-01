@@ -7,22 +7,32 @@ Plataforma web de finanzas personales para registrar y gestionar ingresos, gasto
 - **Chart.js** — gráficos interactivos
 - **SheetJS (XLSX)** — importación de archivos .csv y .xlsx
 - **localStorage** — persistencia de datos local
+- **Supabase** — autenticación y sincronización entre dispositivos
 
 ## Estructura
 ```
 Finper/
 ├── index.html          # Estructura principal (SPA)
-├── styles.css          # Sistema de diseño (CSS variables)
+├── styles.css          # Sistema de diseño (CSS variables, tema claro/oscuro)
 ├── js/
 │   ├── store.js        # Capa de datos (CRUD + localStorage)
-│   ├── ui.js           # Utilidades UI (modales, toast, formatos)
+│   ├── ui.js           # Utilidades UI (modales, menús, toast, formatos)
+│   ├── auth.js         # Inicio de sesión con Supabase
+│   ├── sync.js         # Sincronización con Supabase
 │   ├── dashboard.js    # Métricas y gráficos
 │   ├── table.js        # Vista tabla y tabla dinámica
+│   ├── search.js       # Búsqueda global
 │   ├── editor.js       # Editor de columnas y categorías
 │   ├── importer.js     # Importador CSV/XLSX
+│   ├── archivo.js      # Importar, descargar y fecha de facturación
 │   └── app.js          # Orquestador principal
 └── README.md
 ```
+
+## Interfaz
+- **Navegación:** barra lateral en escritorio, riel de iconos en tablet y barra inferior en móvil.
+- **Tema:** claro u oscuro según la preferencia del sistema.
+- **Accesibilidad:** navegación completa por teclado, foco visible, diálogos con foco atrapado y respeto de `prefers-reduced-motion`.
 
 ## Características
 - **Dashboard**: métricas financieras, gráfico de ingresos vs gastos, gráfico dinámico por categoría/tipo/medio de pago
@@ -35,7 +45,7 @@ Finper/
 - **Edición**: gestión de columnas y categorías de gastos
 
 ## Uso
-Abrir `index.html` directamente o servir con cualquier servidor estático:
+Servir la carpeta con cualquier servidor estático e iniciar sesión con una cuenta de Supabase:
 ```bash
 npx serve
 ```

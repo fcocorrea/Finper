@@ -4,10 +4,10 @@ const UI = (() => {
   // ---------- TOAST ----------
   function toast(message, type = 'info', duration = 3500) {
     const container = document.getElementById('toast-container');
-    const icons = { success: '✓', error: 'X', warning: '!', info: 'i' };
+    const icons = { success: '✓', error: '✕', warning: '!', info: 'i' };
     const el = document.createElement('div');
     el.className = `toast ${type}`;
-    el.innerHTML = `<span>${icons[type] || ''}</span><span>${message}</span>`;
+    el.innerHTML = `<span aria-hidden="true">${icons[type] || ''}</span><span>${message}</span>`;
     container.appendChild(el);
     setTimeout(() => {
       el.style.animation = 'fadeOut 0.3s ease forwards';
@@ -21,13 +21,16 @@ const UI = (() => {
       const overlay = document.getElementById('confirm-overlay');
       document.getElementById('confirm-title').textContent = title;
       document.getElementById('confirm-message').textContent = message;
-      overlay.classList.add('active');
       const yesBtn = document.getElementById('confirm-yes');
       const noBtn = document.getElementById('confirm-no');
+      const returnFocus = document.activeElement;
+      overlay.classList.add('active');
+      noBtn.focus();
       function cleanup() {
         overlay.classList.remove('active');
         yesBtn.removeEventListener('click', onYes);
         noBtn.removeEventListener('click', onNo);
+        if (returnFocus?.isConnected) returnFocus.focus();
       }
       function onYes() { cleanup(); resolve(true); }
       function onNo() { cleanup(); resolve(false); }
@@ -37,18 +40,149 @@ const UI = (() => {
   }
 
   // ---------- MODAL ----------
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const _returnFocus = new Map();
+
+  function _focusable(container) {
+    return [...container.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
+  }
+
   function openModal(id) {
     const overlay = document.getElementById(id);
-    if (overlay) overlay.classList.add('active');
+    if (!overlay) return;
+    _returnFocus.set(id, document.activeElement);
+    overlay.classList.add('active');
+    const fields = _focusable(overlay).filter(el => !el.classList.contains('modal-close'));
+    (fields[0] || overlay.querySelector('.modal-close'))?.focus();
   }
 
   function closeModal(id) {
     const overlay = document.getElementById(id);
-    if (overlay) overlay.classList.remove('active');
+    if (!overlay) return;
+    overlay.classList.remove('active');
+    const previous = _returnFocus.get(id);
+    _returnFocus.delete(id);
+    if (previous?.isConnected) previous.focus();
   }
 
   function closeAllModals() {
-    document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+    document.querySelectorAll('.modal-overlay.active').forEach(m => closeModal(m.id));
+  }
+
+  // Escape cierra el diálogo superior; Tab queda atrapado dentro de él.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'Tab') return;
+    const confirmOverlay = document.getElementById('confirm-overlay');
+    const topmost = confirmOverlay?.classList.contains('active')
+      ? confirmOverlay
+      : [...document.querySelectorAll('.modal-overlay.active')].pop();
+    if (!topmost) return;
+
+    if (e.key === 'Escape') {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      if (topmost === confirmOverlay) document.getElementById('confirm-no').click();
+      else closeModal(topmost.id);
+      return;
+    }
+
+    const items = _focusable(topmost);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!topmost.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+
+  // ---------- LABELS ----------
+  // Asocia cada <label class="form-label"> con el control de su .form-group para
+  // que el clic en la etiqueta y los lectores de pantalla funcionen. Los formularios
+  // se generan con innerHTML, así que se observa el DOM en lugar de editar cada plantilla.
+  let _labelSeq = 0;
+
+  function linkLabels(root) {
+    root.querySelectorAll('.form-group > label.form-label:not([for])').forEach(label => {
+      const control = label.parentElement.querySelector('input, select, textarea');
+      if (!control) return;
+      if (!control.id) control.id = `field-${++_labelSeq}`;
+      label.htmlFor = control.id;
+    });
+  }
+
+  new MutationObserver(records => {
+    records.forEach(r => r.addedNodes.forEach(node => {
+      if (node.nodeType === Node.ELEMENT_NODE) linkLabels(node);
+    }));
+  }).observe(document.body, { childList: true, subtree: true });
+
+  // ---------- MENUS ----------
+  // Menús desplegables por clic: [data-menu] > [data-menu-trigger] + .menu-panel.
+  // Cierran con Escape, clic fuera, Tab o al elegir una opción; admiten flechas.
+  function bindMenus() {
+    const menus = [...document.querySelectorAll('[data-menu]')];
+    const items = menu => [...menu.querySelectorAll('[role="menuitem"]')];
+    const isOpen = menu => !menu.querySelector('.menu-panel').hidden;
+
+    function setOpen(menu, open) {
+      menu.querySelector('.menu-panel').hidden = !open;
+      menu.querySelector('[data-menu-trigger]').setAttribute('aria-expanded', String(open));
+    }
+
+    function closeAll(except) {
+      menus.forEach(m => { if (m !== except) setOpen(m, false); });
+    }
+
+    menus.forEach(menu => {
+      const trigger = menu.querySelector('[data-menu-trigger]');
+      const panel = menu.querySelector('.menu-panel');
+
+      trigger.addEventListener('click', () => {
+        const willOpen = !isOpen(menu);
+        closeAll(menu);
+        setOpen(menu, willOpen);
+        if (willOpen) items(menu)[0]?.focus();
+      });
+
+      trigger.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        closeAll(menu);
+        setOpen(menu, true);
+        items(menu)[0]?.focus();
+      });
+
+      // En captura: el menú se cierra y devuelve el foco al botón antes de que la
+      // opción abra su diálogo, así el diálogo recuerda un elemento visible al cerrarse.
+      panel.addEventListener('click', (e) => {
+        if (!e.target.closest('[role="menuitem"]')) return;
+        setOpen(menu, false);
+        trigger.focus();
+      }, true);
+
+      panel.addEventListener('keydown', (e) => {
+        const list = items(menu);
+        const index = list.indexOf(document.activeElement);
+        const focusAt = i => { e.preventDefault(); list[(i + list.length) % list.length].focus(); };
+        if (e.key === 'ArrowDown') focusAt(index + 1);
+        else if (e.key === 'ArrowUp') focusAt(index - 1);
+        else if (e.key === 'Home') focusAt(0);
+        else if (e.key === 'End') focusAt(list.length - 1);
+        else if (e.key === 'Escape') { e.preventDefault(); setOpen(menu, false); trigger.focus(); }
+        else if (e.key === 'Tab') setOpen(menu, false);
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      menus.forEach(m => { if (!m.contains(e.target)) setOpen(m, false); });
+    });
   }
 
   // ---------- FORMAT ----------
@@ -157,6 +291,7 @@ const UI = (() => {
         e.preventDefault();
         items[highlighted].click();
       } else if (e.key === 'Escape') {
+        e.preventDefault();
         listEl.classList.remove('show');
       }
     });
@@ -232,7 +367,7 @@ const UI = (() => {
   }
 
   return {
-    toast, confirm, openModal, closeModal, closeAllModals,
+    toast, confirm, openModal, closeModal, closeAllModals, bindMenus,
     normalize, formatCLP, formatDateDMY, formatDateMY, parseDateDMY, parseDateMY,
     MONTH_NAMES, getMonthLabel,
     setupAutocomplete, renderSelectOptions, enableFormulaInput,

@@ -100,7 +100,7 @@ const Search = (() => {
     const header = `<div class="drill-filter-badge">
       Búsqueda: <strong>${_esc(query)}</strong>
       <span class="search-count">${results.length} ${results.length === 1 ? 'movimiento' : 'movimientos'}</span>
-      <button class="btn-icon btn-ghost" id="clear-search" title="Limpiar búsqueda">✕</button>
+      <button class="btn-icon btn-ghost" id="clear-search" aria-label="Limpiar búsqueda"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
     </div>`;
 
     if (!results.length) {
@@ -115,18 +115,20 @@ const Search = (() => {
         ${COLUMNS.map(col => {
           const isActive = _sortKey === col.key;
           const indicator = isActive
-            ? `<span class="sort-indicator active">${_sortDir === 'asc' ? '▲' : '▼'}</span>`
-            : `<span class="sort-indicator">⇅</span>`;
-          return `<th data-col-key="${col.key}"><div class="th-sort">${col.label}${indicator}</div></th>`;
+            ? `<span class="sort-indicator active" aria-hidden="true">${_sortDir === 'asc' ? '▲' : '▼'}</span>`
+            : `<span class="sort-indicator" aria-hidden="true">⇅</span>`;
+          const ariaSort = isActive ? (_sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+          const numClass = col.key === 'monto' ? ' class="num"' : '';
+          return `<th data-col-key="${col.key}" aria-sort="${ariaSort}"${numClass}><button type="button" class="th-sort">${col.label}${indicator}</button></th>`;
         }).join('')}
         </tr></thead><tbody>
-        ${results.map(({ src, record }) => `<tr class="data-row" data-id="${record.id}" data-type="${src.type}">
+        ${results.map(({ src, record }) => `<tr class="data-row" tabindex="0" data-id="${record.id}" data-type="${src.type}">
           <td><span class="badge ${src.badge}">${src.label}</span></td>
           <td>${_esc(record.fecha)}</td>
           <td>${_esc(record.mesPago)}</td>
           <td>${_esc(record[src.main])}</td>
           <td class="search-detail">${_esc(src.detail.map(f => record[f]).filter(Boolean).join(' · '))}</td>
-          <td class="pivot-cell-value">${UI.formatCLP(record[src.amount])}</td>
+          <td class="num">${UI.formatCLP(record[src.amount])}</td>
         </tr>`).join('')}
         </tbody></table></div>`;
 
@@ -138,10 +140,18 @@ const Search = (() => {
         });
       });
 
-      container.querySelector('#search-results-table').addEventListener('click', (e) => {
+      const resultsTable = container.querySelector('#search-results-table');
+      const openRow = (row) => TableView.openEditRow(row.dataset.type, row.dataset.id, () => render(_lastQuery));
+      resultsTable.addEventListener('click', (e) => {
         const row = e.target.closest('tr[data-id]');
-        if (!row) return;
-        TableView.openEditRow(row.dataset.type, row.dataset.id, () => render(_lastQuery));
+        if (row) openRow(row);
+      });
+      resultsTable.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest('tr[data-id]');
+        if (!row || e.target !== row) return;
+        e.preventDefault();
+        openRow(row);
       });
     }
 
