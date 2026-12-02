@@ -11,6 +11,18 @@ const Auth = (() => {
   const RECOVERY_FLAG = 'finper_recovery_mode';
   const RECOVERY_SESSION_FLAG = 'finper_recovery_session';
 
+  // supabase-js no emite PASSWORD_RECOVERY al procesar el hash: lo difiere con
+  // setTimeout(0), así que checkSession() puede correr antes de que llegue.
+  let _recoveryEventResolve = null;
+  const _recoveryEvent = new Promise(resolve => { _recoveryEventResolve = resolve; });
+
+  function _waitForRecoveryEvent(timeout = 1000) {
+    return Promise.race([
+      _recoveryEvent,
+      new Promise(resolve => setTimeout(resolve, timeout)),
+    ]);
+  }
+
   // supabase-js borra `window.location.hash` apenas procesa el token del
   // enlace de recuperación, así que hay que detectarlo antes de createClient()
   // y recordarlo durante la pestaña para no convertir la recuperación en un
@@ -69,6 +81,7 @@ const Auth = (() => {
       if (event === 'PASSWORD_RECOVERY') {
         _setRecoveryMode(true);
         _markRecoverySession();
+        _recoveryEventResolve?.();
         if (session?.user) _rememberUser(session.user);
         _renderRecoveryPanel();
         return;
@@ -99,6 +112,7 @@ const Auth = (() => {
     if (_recoveryMode) {
       // Enlace inválido o expirado con una sesión anterior abierta: se cierra
       // para que el formulario no cambie la contraseña de la cuenta equivocada.
+      if (!_isRecoverySession()) await _waitForRecoveryEvent();
       if (!_isRecoverySession()) await signOut();
       return null;
     }
