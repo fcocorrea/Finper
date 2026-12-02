@@ -154,7 +154,7 @@ const UI = (() => {
   // Cierran con Escape, clic fuera, Tab o al elegir una opción; admiten flechas.
   function bindMenus() {
     const menus = [...document.querySelectorAll('[data-menu]')];
-    const items = menu => [...menu.querySelectorAll('[role^="menuitem"]')];
+    const items = menu => [...menu.querySelectorAll('[role^="menuitem"]')].filter(item => !item.closest('[hidden]:not(.menu-panel)'));
     const isOpen = menu => !menu.querySelector('.menu-panel').hidden;
 
     function setOpen(menu, open) {
@@ -209,6 +209,13 @@ const UI = (() => {
     document.addEventListener('click', (e) => {
       menus.forEach(m => { if (!m.contains(e.target)) setOpen(m, false); });
     });
+  }
+
+  // ---------- ESCAPE ----------
+  function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+    ));
   }
 
   // ---------- FORMAT ----------
@@ -393,7 +400,7 @@ const UI = (() => {
   }
 
   return {
-    toast, confirm, openModal, closeModal, closeAllModals, bindMenus, getTheme, toggleTheme,
+    toast, confirm, openModal, closeModal, closeAllModals, bindMenus, getTheme, toggleTheme, escapeHTML,
     normalize, formatCLP, formatDateDMY, formatDateMY, parseDateDMY, parseDateMY,
     MONTH_NAMES, getMonthLabel,
     setupAutocomplete, renderSelectOptions, enableFormulaInput,

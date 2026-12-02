@@ -25,7 +25,11 @@ Finper/
 │   ├── editor.js       # Editor de columnas y categorías
 │   ├── importer.js     # Importador CSV/XLSX
 │   ├── archivo.js      # Importar, descargar y fecha de facturación
+│   ├── recurrentes.js  # Gastos recurrentes (plantillas mensuales)
 │   └── app.js          # Orquestador principal
+├── sw.js               # Service worker (instalación y uso sin conexión)
+├── manifest.webmanifest
+├── icons/              # Íconos de la app instalable
 └── README.md
 ```
 
@@ -40,6 +44,9 @@ Finper/
 - **Tabla Dinámica**: agrupación por mes×categoría (gastos), mes×fuente (ingresos), persona×tipo (cuentas)
 - **Cuotas**: al registrar gastos en cuotas, se generan automáticamente los registros futuros. Las cuentas por cobrar/pagar también admiten pago en cuotas: se registra una cuenta por mes con el monto dividido
 - **Fecha de facturación**: en Archivo → Fecha Facturación se configura el próximo corte de la tarjeta; los gastos con tarjeta calculan su mes de pago automáticamente (factura + 1 mes)
+- **Tarjeta de crédito**: en Resumen, la próxima factura, las cuotas que quedan después de ella y los pagos de los próximos 6 meses. Requiere configurar la fecha de facturación
+- **Gastos recurrentes**: en el menú "⋯" → Gastos recurrentes. Define una plantilla (monto, día del mes, categoría, medio de pago) y el gasto se registra solo cada mes. Si no abres la app un tiempo, al volver registra los meses pendientes (hasta 12). Las plantillas se guardan en este dispositivo
+- **App instalable**: en Chrome o Edge aparece "Instalar aplicación" en el menú "⋯". Una vez instalada, abre en su propia ventana y carga sin conexión
 - **Autocompletado**: sugerencias basadas en datos previos + predicción de categoría
 - **Importación**: soporte para .csv y .xlsx con validación de encabezados
 - **Edición**: gestión de columnas y categorías de gastos

@@ -15,11 +15,6 @@ const App = (() => {
 
   const _SHORT_MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 
-  // Medios de pago que se facturan: su mes de pago se deriva de la fecha de
-  // facturación configurada en Archivo → Fecha Facturación.
-  const _CARD_METHODS = ['Tarjeta de crédito', 'Tarjeta de crédito en cuotas'];
-  function _isCardPayment(method) { return _CARD_METHODS.includes(method); }
-
   function getActiveMonths() {
     return state.rangeMonths || [{ month: state.month, year: state.year }];
   }
@@ -59,6 +54,7 @@ const App = (() => {
       refresh();
     });
     await Store.init();
+    Recurring.generateDue();
     refresh();
   }
 
@@ -157,6 +153,11 @@ const App = (() => {
     document.getElementById('dropdown-edit-savings').addEventListener('click', (e) => {
       e.preventDefault();
       Editor.open('savings');
+    });
+
+    document.getElementById('dropdown-recurring').addEventListener('click', (e) => {
+      e.preventDefault();
+      Recurring.open();
     });
 
     document.getElementById('dropdown-archivo-importar').addEventListener('click', (e) => {
@@ -415,7 +416,7 @@ const App = (() => {
         cuotasGroup.classList.toggle('hidden', !isCuotas);
 
         mesPagoHint.classList.add('hidden');
-        if (!_isCardPayment(medioPagoSelect.value)) return;
+        if (!Store.isCardPayment(medioPagoSelect.value)) return;
 
         if (!Store.getBillingDate()) {
           mesPagoHint.textContent = 'Configura Archivo → Fecha Facturación para calcularlo automáticamente.';
@@ -442,7 +443,7 @@ const App = (() => {
 
       medioPagoSelect.addEventListener('change', syncCardMesPago);
       fechaInput.addEventListener('change', () => {
-        if (_isCardPayment(medioPagoSelect.value)) syncCardMesPago();
+        if (Store.isCardPayment(medioPagoSelect.value)) syncCardMesPago();
       });
 
       // Autocomplete for comment with category prediction
@@ -883,6 +884,42 @@ const App = (() => {
 
   return { init, refresh, drillDown, drillDownToExpenses, clearDrillFilter, getActiveMonths };
 })();
+
+// ---------- INSTALAR COMO APP (PWA) ----------
+// El navegador ofrece la instalación solo cuando corresponde: la opción del menú
+// "⋯" aparece entonces y desaparece al instalar.
+let installPrompt = null;
+
+function setInstallOptionVisible(visible) {
+  document.getElementById('menu-install').hidden = !visible;
+}
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  setInstallOptionVisible(true);
+});
+
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  setInstallOptionVisible(false);
+  UI.toast('Finper quedó instalada', 'success');
+});
+
+document.getElementById('dropdown-install').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  setInstallOptionVisible(false);
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .catch(err => console.warn('[PWA] no se pudo registrar el service worker:', err));
+  });
+}
 
 // Boot
 document.addEventListener('DOMContentLoaded', async () => {

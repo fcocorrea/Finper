@@ -19,6 +19,7 @@ const Store = (() => {
     savingsCategories: 'finper_savings_categories',
     monthlyBudget: 'finper_monthly_budget',
     billingDate: 'finper_billing_date',
+    recurring: 'finper_recurring',
   };
 
   const DEFAULT_CATEGORIES = [
@@ -409,6 +410,150 @@ const Store = (() => {
     return _mesPagoFor(billing, fechaStr, offset);
   }
 
+  // ---------- TARJETA DE CRÉDITO: próxima factura y cuotas ----------
+  const CARD_METHODS = ['Tarjeta de crédito', 'Tarjeta de crédito en cuotas'];
+  const CARD_INSTALLMENTS_METHOD = 'Tarjeta de crédito en cuotas';
+  const CARD_SCHEDULE_MONTHS = 6;
+
+  function isCardPayment(method) { return CARD_METHODS.includes(method); }
+
+  function _monthIndex({ month, year }) { return year * 12 + month; }
+
+  function _formatDMY(date) {
+    return `${_pad2(date.getDate())}-${_pad2(date.getMonth() + 1)}-${String(date.getFullYear()).slice(-2)}`;
+  }
+
+  function _formatMY(date) {
+    return `${_pad2(date.getMonth() + 1)}-${String(date.getFullYear()).slice(-2)}`;
+  }
+
+  // Lo que se pagará con la tarjeta en los próximos meses, según el mes de pago de
+  // cada gasto. La "próxima factura" es la que cierra en la próxima facturación:
+  // un gasto de hoy cae en ella. Devuelve null sin fecha de facturación.
+  function getCardSummary(today = new Date()) {
+    const billing = getBillingDate();
+    if (!billing) return null;
+
+    const first = parseRecordDate('expenses', _mesPagoFor(billing, _formatDMY(today), 0));
+    const firstIndex = _monthIndex(first);
+    const schedule = Array.from({ length: CARD_SCHEDULE_MONTHS }, (_, i) => {
+      const index = firstIndex + i;
+      return { month: ((index - 1) % 12) + 1, year: Math.floor((index - 1) / 12), total: 0, installments: 0, count: 0 };
+    });
+
+    const pending = { total: 0, count: 0, last: null };
+    let lastIndex = 0;
+    getAll('expenses').filter(e => isCardPayment(e.medioPago)).forEach(e => {
+      const payMonth = parseRecordDate('expenses', e.mesPago || e.fecha);
+      if (!payMonth) return;
+      const index = _monthIndex(payMonth);
+      const amount = parseCurrency(e.gasto);
+      const isInstallment = e.medioPago === CARD_INSTALLMENTS_METHOD;
+
+      const slot = schedule[index - firstIndex];
+      if (slot) {
+        slot.total += amount;
+        slot.count++;
+        if (isInstallment) slot.installments += amount;
+      }
+      if (isInstallment && index > firstIndex) {
+        pending.total += amount;
+        pending.count++;
+        lastIndex = Math.max(lastIndex, index);
+      }
+    });
+    if (lastIndex) pending.last = { month: ((lastIndex - 1) % 12) + 1, year: Math.floor((lastIndex - 1) / 12) };
+
+    return {
+      billing,
+      daysToBilling: Math.round((billing - _startOfDay(today)) / 86400000),
+      next: schedule[0],
+      pending,
+      schedule,
+    };
+  }
+
+  // ---------- GASTOS RECURRENTES ----------
+  // ponytail: las plantillas son device-local, como el presupuesto — no hay tabla en
+  // Supabase. Los gastos que generan sí se sincronizan como cualquier otro gasto.
+  const MAX_RECURRING_BACKFILL_MONTHS = 12;
+
+  function getRecurring() { return _get(KEYS.recurring) || []; }
+
+  // "Último mes registrado" que hace que el próximo registro sea el mes actual.
+  function _previousMonthKey(today = new Date()) {
+    return _formatMY(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+  }
+
+  function addRecurring(data) {
+    const template = { ...data, id: _genId(), activo: true, ultimoMes: _previousMonthKey() };
+    _set(KEYS.recurring, [...getRecurring(), template]);
+    return template;
+  }
+
+  function updateRecurring(id, updates) {
+    const list = getRecurring();
+    const idx = list.findIndex(t => t.id === id);
+    if (idx === -1) return null;
+    list[idx] = { ...list[idx], ...updates };
+    _set(KEYS.recurring, list);
+    return list[idx];
+  }
+
+  // Al reanudar no se rellenan los meses en pausa: solo cuenta desde el mes actual.
+  function setRecurringActive(id, active) {
+    return updateRecurring(id, active ? { activo: true, ultimoMes: _previousMonthKey() } : { activo: false });
+  }
+
+  function removeRecurring(id) {
+    _set(KEYS.recurring, getRecurring().filter(t => t.id !== id));
+  }
+
+  // Registra los gastos recurrentes que ya vencieron: uno por mes, desde el mes
+  // siguiente al último registrado hasta hoy. Un gasto del día 5 se crea el día 5.
+  function generateRecurring(today = new Date()) {
+    const created = [];
+    const limit = _startOfDay(today);
+
+    getRecurring().filter(t => t.activo).forEach(template => {
+      const last = parseRecordDate('expenses', template.ultimoMes);
+      if (!last) return;
+
+      const amount = parseCurrency(template.gasto);
+      let monthStart = new Date(last.year, last.month, 1);
+      let lastDone = template.ultimoMes;
+
+      for (let n = 0; n < MAX_RECURRING_BACKFILL_MONTHS && monthStart <= limit; n++) {
+        const lastDay = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
+        const date = new Date(monthStart.getFullYear(), monthStart.getMonth(), Math.min(Math.max(1, template.dia), lastDay));
+        if (date > limit) break;
+
+        const fecha = _formatDMY(date);
+        const alreadyExists = getAll('expenses').some(e =>
+          e.fecha === fecha && e.comentario === template.comentario &&
+          e.categoria === template.categoria && parseCurrency(e.gasto) === amount);
+
+        if (!alreadyExists) {
+          created.push(add('expenses', {
+            fecha,
+            mesPago: (isCardPayment(template.medioPago) && calcCardMesPago(fecha, 0)) || _formatMY(date),
+            categoria: template.categoria,
+            gasto: amount,
+            comentario: template.comentario,
+            tipo: template.tipo,
+            medioPago: template.medioPago,
+          }));
+        }
+        lastDone = _formatMY(date);
+        monthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+      }
+
+      if (lastDone !== template.ultimoMes) updateRecurring(template.id, { ultimoMes: lastDone });
+    });
+
+    return created;
+  }
+
   // ---------- EXPENSE TYPES ----------
   function getExpenseTypes() { return _get(KEYS.expenseTypes) || []; }
 
@@ -625,6 +770,8 @@ const Store = (() => {
     getTotalIncome, getTotalExpenses, getTotalSavings, parseCurrency,
     getMonthlyBudget, setMonthlyBudget,
     getBillingDate, setBillingDate, clearBillingDate, calcCardMesPago, previewCardMesPago,
+    isCardPayment, getCardSummary,
+    getRecurring, addRecurring, updateRecurring, setRecurringActive, removeRecurring, generateRecurring,
     DEFAULT_COLUMNS,
   };
 })();

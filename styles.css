@@ -371,13 +371,18 @@ h3 {
 }
 
 .page-title {
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--text-2xl);
   font-weight: 600;
   letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .topbar-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
 }
@@ -804,6 +809,24 @@ h3 {
 .metric-value.negative { color: var(--color-danger); }
 .metric-value.warning { color: var(--color-warning); }
 
+.card-summary {
+  margin-bottom: var(--space-4);
+}
+
+.card-summary-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.card-section-title {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
 .charts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
@@ -897,6 +920,13 @@ h3 {
   transition: width var(--transition-base);
 }
 
+.budget-row-detail {
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.budget-bar-fill.primary { background: var(--chart-expense); }
 .budget-bar-fill.success { background: var(--fill-success); }
 .budget-bar-fill.warning { background: var(--fill-warning); }
 .budget-bar-fill.danger { background: var(--fill-danger); }
@@ -1537,6 +1567,31 @@ h3 {
   gap: var(--space-1);
 }
 
+/* Gastos recurrentes */
+.recurring-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.recurring-name {
+  font-weight: 600;
+}
+
+.recurring-meta {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.recurring-amount {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.recurring-row.is-paused .recurring-info,
+.recurring-row.is-paused .recurring-amount {
+  opacity: 0.55;
+}
+
 /* Importación */
 .file-drop {
   padding: var(--space-10) var(--space-6);
@@ -2105,6 +2160,15 @@ h3 {
     grid-template-columns: 1fr;
   }
 
+  .recurring-row {
+    flex-wrap: wrap;
+  }
+
+  .recurring-row .manage-row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
   .form-row {
     grid-template-columns: 1fr;
   }
@@ -2187,6 +2251,28 @@ h3 {
   .nav-item {
     font-size: 0.625rem;
     letter-spacing: -0.01em;
+  }
+}
+
+/* Con cuatro botones en la barra superior, "Añadir" queda solo con su ícono. */
+@media (max-width: 480px) {
+  .topbar-actions {
+    gap: var(--space-1);
+  }
+
+  #btn-add {
+    width: var(--control-height);
+    padding: 0;
+  }
+
+  #btn-add .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 

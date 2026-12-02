@@ -77,6 +77,7 @@ const Dashboard = (() => {
             <div class="metric-detail">${UI.formatCLP(currentExpenses)} vs ${UI.formatCLP(prevExpenses)}</div>
           </div>
         </div>
+        ${cardSummaryHTML()}
         <div class="charts-grid fade-in">
           <div class="chart-container">
             <div class="card-header"><h3 class="card-title">Ingreso vs Gasto vs Ahorro</h3></div>
@@ -84,6 +85,7 @@ const Dashboard = (() => {
           </div>
         </div>`;
 
+      bindCardSummary(container);
       renderResumenTotalsChart(totalIncome, totalExpense, totalSavings);
       return;
     }
@@ -113,6 +115,7 @@ const Dashboard = (() => {
           <div class="metric-detail">Ingresos – Gastos</div>
         </div>
       </div>
+      ${cardSummaryHTML()}
       <div class="charts-grid fade-in">
         <div class="chart-container">
           <div class="card-header"><h3 class="card-title">Ingreso vs Gasto vs Ahorro</h3></div>
@@ -124,7 +127,70 @@ const Dashboard = (() => {
         </div>
       </div>`;
 
+    bindCardSummary(container);
     renderResumenTotalsChart(totalIncome, totalExpense, totalSavings);
+  }
+
+  // Lo que se pagará con la tarjeta en los próximos meses. No depende del mes
+  // seleccionado: mira hacia adelante desde la próxima facturación.
+  function cardSummaryHTML() {
+    const summary = Store.getCardSummary();
+    if (!summary) {
+      return `
+        <div class="chart-container card-summary fade-in">
+          <div class="card-header"><h3 class="card-title">Tarjeta de crédito</h3></div>
+          <div class="empty-state">
+            <div class="empty-state-text">Configura tu fecha de facturación</div>
+            <div class="empty-state-hint">Con ella verás cuánto pagarás en tu próxima factura y en los meses siguientes.</div>
+            <button class="btn btn-primary mt-4" id="card-config-billing">Configurar fecha de facturación</button>
+          </div>
+        </div>`;
+    }
+
+    const { billing, daysToBilling, next, pending, schedule } = summary;
+    const monthLabel = ({ month, year }) => UI.getMonthLabel(month, year);
+    const cutIn = daysToBilling <= 0 ? 'hoy' : daysToBilling === 1 ? 'mañana' : `en ${daysToBilling} días`;
+    const purchases = next.count === 1 ? '1 compra' : `${next.count} compras`;
+    const installmentsDetail = pending.count
+      ? `${pending.count} ${pending.count === 1 ? 'cuota pendiente' : 'cuotas pendientes'} hasta ${monthLabel(pending.last)}`
+      : 'No quedan cuotas después de esta factura';
+    const maxTotal = Math.max(...schedule.map(row => row.total), 1);
+
+    const rows = schedule.map(row => `
+      <div class="budget-row">
+        <div class="budget-row-header">
+          <span><span class="budget-row-category">${monthLabel(row)}</span>${row.installments
+            ? `<span class="budget-row-detail">incluye ${UI.formatCLP(row.installments)} en cuotas</span>` : ''}</span>
+          <span class="budget-row-amounts">${UI.formatCLP(row.total)}</span>
+        </div>
+        <div class="budget-bar"><div class="budget-bar-fill primary" style="width:${(row.total / maxTotal) * 100}%"></div></div>
+      </div>`).join('');
+
+    return `
+      <div class="chart-container card-summary fade-in">
+        <div class="card-header">
+          <h3 class="card-title">Tarjeta de crédito</h3>
+          <span class="card-subtitle">Próximo corte: ${UI.formatDateDMY(billing)} (${cutIn})</span>
+        </div>
+        <div class="card-summary-stats">
+          <div>
+            <div class="metric-label">Próxima factura</div>
+            <div class="metric-value">${UI.formatCLP(next.total)}</div>
+            <div class="metric-detail">Se paga en ${monthLabel(next)}, ${purchases}</div>
+          </div>
+          <div>
+            <div class="metric-label">Cuotas posteriores</div>
+            <div class="metric-value">${UI.formatCLP(pending.total)}</div>
+            <div class="metric-detail">${installmentsDetail}</div>
+          </div>
+        </div>
+        <h4 class="card-section-title">Pagos de tarjeta por mes</h4>
+        ${rows}
+      </div>`;
+  }
+
+  function bindCardSummary(container) {
+    container.querySelector('#card-config-billing')?.addEventListener('click', () => Archivo.openBilling());
   }
 
   function renderResumenTotalsChart(income, expense, savings) {

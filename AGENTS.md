@@ -38,6 +38,7 @@ const ModuleName = (() => {
 | `auth.js` | Supabase email/password auth and the login/signup/reset views |
 | `sync.js` | Hybrid sync — pushes writes to Supabase, pulls on start |
 | `archivo.js` | Import / download / delete / billing-date modals |
+| `recurrentes.js` | Recurring-expense templates modal; `Recurring.generateDue()` runs on app start |
 | `app.js` | State orchestrator — routes to views, binds sidebar nav and toolbar |
 | `dashboard.js` | Metrics + Chart.js charts (line and bar) |
 | `table.js` | Table view and pivot cross-tabulation |
@@ -60,6 +61,10 @@ After any data mutation, call `App.refresh()` to re-render. `App.refresh()` also
 ### Data Model (localStorage)
 
 **Keys**: `finper_expenses`, `finper_incomes`, `finper_accounts`, plus metadata keys for categories, types, payment methods, and column definitions.
+
+**Recurring expenses (device-local, not synced)**: `finper_recurring` holds templates `{ id, comentario, categoria, gasto, tipo, medioPago, dia, activo, ultimoMes }`. `Store.generateRecurring()` creates one real expense per due month (the day has arrived, up to 12 months back) through `Store.add`, so the expenses sync but the templates do not. It skips a month if an identical expense (same date, comment, category, amount) already exists. `ultimoMes` (`mm-yy`) is the last month handled; use `Store.setRecurringActive()` to pause/resume so paused months are not backfilled.
+
+**Card summary**: `Store.getCardSummary()` derives the next invoice, later installments and a 6-month payment schedule from card expenses' `mesPago` (card installments are one expense per month, not a master record). Returns `null` without a billing date.
 
 **Settings (device-local, not synced)**: `finper_monthly_budget` and `finper_billing_date` (próxima facturación de la tarjeta, `dd-mm-yy`). `Store.calcCardMesPago(fecha, offset)` deriva el mes de pago de un gasto con tarjeta: facturación + 1 mes (+ `offset` cuotas).
 
@@ -110,6 +115,10 @@ Do not add inline `style="..."` in JS templates (only data-driven values such as
 - **Column types** in `DEFAULT_COLUMNS` (`store.js`) determine input rendering in `table.js`: `date-dmy`, `date-my`, `currency`, `text`, `select`. El tipo `cuota` es **derivado** (se compone con `Store.formatCuota()` y no tiene campo propio): se excluye de importación y se escribe como texto en la exportación
 - **Chart instances** in `dashboard.js` (`lineChart`, `barChart`) must be destroyed before re-creating on re-render
 - Confirm dialogs are async Promise-based (`UI.confirm()`)
+
+## Installable app (PWA)
+
+`manifest.webmanifest`, `sw.js` and `icons/` make the app installable and available offline. The service worker is network-first (the latest files always win; the cache is only a fallback) and never intercepts Supabase requests. **When you add or rename a file under `js/`, `styles.css` or `icons/`, add it to `APP_SHELL` in `sw.js`** — a missing file makes the service worker install fail. Bump `CACHE_NAME` only if you need to force-drop old caches.
 
 ## Adding to the App
 
