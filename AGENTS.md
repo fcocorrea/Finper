@@ -140,7 +140,8 @@ Do not add inline `style="..."` in JS templates (only data-driven values such as
 
 - Use conventional commits format (feat:, fix:, docs:, refactor:).
 - Keep commit subject lines under 72 characters.
-- Branch naming pattern: feature/initials-description or bugfix/initials-description.
+- Work directly on `main`: commit there and push `main`. Do not create feature or bugfix branches.
+- Before pushing, run `git fetch` and check `main` against `origin/main`: the project is also edited from another computer, so pull or rebase first if `origin/main` has new commits. Never force-push.
 - No automated test suite exists — do NOT run `npm test` or `pytest`; verify manually (see Testing).
 
 ## Testing
