@@ -6,14 +6,77 @@ const Auth = (() => {
 
   let _db = null;
   let _currentUser = null;
+  let _recoveryMode = false;
+
+  const RECOVERY_FLAG = 'finper_recovery_mode';
+  const RECOVERY_SESSION_FLAG = 'finper_recovery_session';
+
+  // supabase-js borra `window.location.hash` apenas procesa el token del
+  // enlace de recuperación, así que hay que detectarlo antes de createClient()
+  // y recordarlo durante la pestaña para no convertir la recuperación en un
+  // inicio de sesión silencioso.
+  function _isRecoveryLink() {
+    const hash = location.hash.startsWith('#') ? location.hash.slice(1) : location.hash;
+    if (new URLSearchParams(hash).get('type') === 'recovery') return true;
+    return new URLSearchParams(location.search).get('type') === 'recovery';
+  }
+
+  function _setRecoveryMode(active) {
+    _recoveryMode = active;
+    try {
+      if (active) {
+        sessionStorage.setItem(RECOVERY_FLAG, '1');
+      } else {
+        sessionStorage.removeItem(RECOVERY_FLAG);
+        sessionStorage.removeItem(RECOVERY_SESSION_FLAG);
+      }
+    } catch (_) { /* storage no disponible */ }
+  }
+
+  function _readRecoveryMode() {
+    try {
+      return sessionStorage.getItem(RECOVERY_FLAG) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Marca la sesión creada por el propio enlace; cualquier otra sesión es previa.
+  function _markRecoverySession() {
+    try {
+      sessionStorage.setItem(RECOVERY_SESSION_FLAG, '1');
+    } catch (_) { /* storage no disponible */ }
+  }
+
+  function _isRecoverySession() {
+    try {
+      return sessionStorage.getItem(RECOVERY_SESSION_FLAG) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function _rememberUser(user) {
+    _currentUser = user;
+    localStorage.setItem('finper_user_id', user.id);
+  }
 
   function init() {
+    _setRecoveryMode(_isRecoveryLink() || _readRecoveryMode());
     _db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     _db.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        _setRecoveryMode(true);
+        _markRecoverySession();
+        if (session?.user) _rememberUser(session.user);
+        _renderRecoveryPanel();
+        return;
+      }
+
       if (session?.user) {
-        _currentUser = session.user;
-        localStorage.setItem('finper_user_id', _currentUser.id);
+        _rememberUser(session.user);
+        if (_recoveryMode) return;
         if (document.getElementById('auth-view')?.classList.contains('active')) {
           hideAuthView();
           App.init();
@@ -31,7 +94,44 @@ const Auth = (() => {
     if (error || !data.session) return null;
     _currentUser = data.session.user;
     localStorage.setItem('finper_user_id', _currentUser.id);
+    // La sesión creada por el enlace de recuperación no es un login: hay que
+    // pedir la nueva contraseña antes de dejar entrar a la app.
+    if (_recoveryMode) {
+      // Enlace inválido o expirado con una sesión anterior abierta: se cierra
+      // para que el formulario no cambie la contraseña de la cuenta equivocada.
+      if (!_isRecoverySession()) await signOut();
+      return null;
+    }
     return _currentUser;
+  }
+
+  function _renderRecoveryPanel() {
+    showAuthView();
+    if (!document.getElementById('auth-panel-recovery')) {
+      renderLoginForm();
+      return;
+    }
+    _showPanel('recovery');
+    _setRecoveryEmail();
+  }
+
+  function _setRecoveryEmail() {
+    const el = document.getElementById('recovery-email');
+    if (el) el.textContent = _currentUser?.email || 'tu cuenta';
+  }
+
+  function _clearRecoveryUrl() {
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+  }
+
+  async function _leaveRecovery() {
+    _setRecoveryMode(false);
+    _clearRecoveryUrl();
+    try {
+      await signOut();
+    } catch (err) {
+      console.warn('No se pudo cerrar la sesión de recuperación:', err);
+    }
   }
 
   function getCurrentUser() { return _currentUser; }
@@ -81,9 +181,10 @@ const Auth = (() => {
   // ── Panel helpers ───────────────────────────────────────────────────────────
 
   function _showPanel(name) {
-    ['signin', 'signup', 'reset'].forEach(p => {
+    ['signin', 'signup', 'reset', 'recovery'].forEach(p => {
       document.getElementById(`auth-panel-${p}`).classList.toggle('hidden', p !== name);
     });
+    document.querySelectorAll('.auth-success-banner').forEach(el => el.classList.add('hidden'));
     _clearErrors();
   }
 
@@ -160,6 +261,42 @@ const Auth = (() => {
     }
   }
 
+  async function _handleRecovery(e) {
+    e.preventDefault();
+    const password = document.getElementById('recovery-password').value;
+    const confirm = document.getElementById('recovery-password-confirm').value;
+    const btn = e.target.querySelector('button[type="submit"]');
+    const email = _currentUser?.email || '';
+
+    if (password.length < 6) {
+      _setError('recovery', 'La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (password !== confirm) {
+      _setError('recovery', 'Las contraseñas no coinciden.');
+      return;
+    }
+
+    _setLoading(btn, true);
+    const { error } = await _db.auth.updateUser({ password });
+    _setLoading(btn, false);
+
+    if (error) {
+      _setError('recovery', _translateError(error.message));
+      return;
+    }
+
+    await _leaveRecovery();
+    _showPanel('signin');
+    document.getElementById('signin-email').value = email;
+    _showInlineSuccess('signin', 'Contraseña actualizada. Inicia sesión con ella.');
+  }
+
+  async function _cancelRecovery() {
+    await _leaveRecovery();
+    _showPanel('signin');
+  }
+
   function _showSuccessMessage(panelName, message) {
     const form = document.getElementById(`${panelName}-form`);
     const success = document.getElementById(`auth-success-${panelName}`);
@@ -170,6 +307,13 @@ const Auth = (() => {
     }
   }
 
+  function _showInlineSuccess(panelName, message) {
+    const success = document.getElementById(`auth-success-${panelName}`);
+    if (!success) return;
+    success.querySelector('.auth-success-text').textContent = message;
+    success.classList.remove('hidden');
+  }
+
   function _translateError(msg) {
     if (!msg) return 'Ocurrió un error. Intenta de nuevo.';
     const lower = msg.toLowerCase();
@@ -178,6 +322,10 @@ const Auth = (() => {
     if (lower.includes('password should be')) return 'La contraseña debe tener al menos 6 caracteres.';
     if (lower.includes('unable to validate email')) return 'Correo inválido.';
     if (lower.includes('email not confirmed')) return 'Debes confirmar tu correo antes de ingresar.';
+    if (lower.includes('should be different from the old password')) return 'La nueva contraseña debe ser distinta a la anterior.';
+    if (lower.includes('auth session missing') || lower.includes('session_not_found') || lower.includes('invalid or has expired')) {
+      return 'El enlace expiró. Solicita uno nuevo desde "¿Olvidaste tu contraseña?".';
+    }
     return msg;
   }
 
@@ -227,6 +375,9 @@ const Auth = (() => {
               </form>
 
               <div id="auth-error-signin" class="auth-error hidden" role="alert"></div>
+              <div id="auth-success-signin" class="auth-success-banner hidden">
+                <p class="auth-success-text"></p>
+              </div>
 
               <button class="auth-link-btn" id="show-reset">¿Olvidaste tu contraseña?</button>
 
@@ -291,6 +442,34 @@ const Auth = (() => {
               <button class="auth-link-btn" id="show-signin-from-reset">← Volver al inicio de sesión</button>
             </div>
 
+            <!-- Recovery: set new password -->
+            <div id="auth-panel-recovery" class="auth-panel hidden">
+              <h2 class="auth-panel-title">Nueva Contraseña</h2>
+              <p class="auth-panel-sub">Define la contraseña de <strong id="recovery-email"></strong></p>
+
+              <form id="recovery-form" class="auth-form" novalidate>
+                <div class="form-group">
+                  <label class="form-label">Contraseña</label>
+                  <div class="auth-password-wrap">
+                    <input id="recovery-password" class="form-input" type="password" placeholder="Mín. 6 caracteres" required autocomplete="new-password" />
+                    <button type="button" class="auth-toggle-pass" data-target="recovery-password" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Repite la contraseña</label>
+                  <div class="auth-password-wrap">
+                    <input id="recovery-password-confirm" class="form-input" type="password" placeholder="Repite la contraseña" required autocomplete="new-password" />
+                    <button type="button" class="auth-toggle-pass" data-target="recovery-password-confirm" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary auth-submit-btn">Guardar contraseña</button>
+              </form>
+
+              <div id="auth-error-recovery" class="auth-error hidden" role="alert"></div>
+
+              <button class="auth-link-btn" id="show-signin-from-recovery">← Volver al inicio de sesión</button>
+            </div>
+
           </div>
         </div>
       </div>
@@ -300,12 +479,14 @@ const Auth = (() => {
     document.getElementById('signin-form').addEventListener('submit', _handleSignIn);
     document.getElementById('signup-form').addEventListener('submit', _handleSignUp);
     document.getElementById('reset-form').addEventListener('submit', _handleReset);
+    document.getElementById('recovery-form').addEventListener('submit', _handleRecovery);
 
     // Panel navigation
     document.getElementById('show-reset').addEventListener('click', () => _showPanel('reset'));
     document.getElementById('show-signup').addEventListener('click', () => _showPanel('signup'));
     document.getElementById('show-signin-from-signup').addEventListener('click', () => _showPanel('signin'));
     document.getElementById('show-signin-from-reset').addEventListener('click', () => _showPanel('signin'));
+    document.getElementById('show-signin-from-recovery').addEventListener('click', _cancelRecovery);
 
     // Password visibility toggles
     document.querySelectorAll('.auth-toggle-pass').forEach(btn => {
@@ -318,6 +499,11 @@ const Auth = (() => {
         btn.setAttribute('aria-pressed', String(reveal));
       });
     });
+
+    if (_recoveryMode) {
+      _showPanel('recovery');
+      _setRecoveryEmail();
+    }
   }
 
   return {

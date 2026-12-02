@@ -51,6 +51,7 @@
     <symbol id="i-pivot" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M10 5v14M14 14h4" /></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10m5 10V4m5 16v-7m5 7H3" /></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h8M18 15l3-3-3-3M21 12H10" /></symbol>
   </svg>
 
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -120,6 +121,21 @@
                 <button class="menu-item" role="menuitem" id="dropdown-archivo-descargar">Descargar datos</button>
                 <button class="menu-item" role="menuitem" id="dropdown-archivo-facturacion">Fecha de facturación</button>
               </div>
+            </div>
+          </div>
+          <div class="menu" data-menu>
+            <button class="btn btn-icon btn-account" id="btn-account" type="button" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-account" aria-label="Cuenta">
+              <span class="account-initial" id="account-initial" aria-hidden="true">?</span>
+            </button>
+            <div class="menu-panel menu-panel-end" id="menu-account" role="menu" aria-label="Cuenta" hidden>
+              <div class="account-summary">
+                <span class="account-name" id="account-name">Mi cuenta</span>
+                <span class="account-email" id="account-email"></span>
+              </div>
+              <div class="menu-divider" role="separator"></div>
+              <button class="menu-item menu-item-danger" role="menuitem" id="dropdown-logout">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-logout" /></svg><span>Cerrar sesión</span>
+              </button>
             </div>
           </div>
         </div>

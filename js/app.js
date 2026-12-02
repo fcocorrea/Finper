@@ -48,6 +48,7 @@ const App = (() => {
     _initialized = true;
     UI.bindMenus();
     bindNavbar();
+    bindAccount();
     bindToolbar();
     bindRangePicker();
     bindCloseModals();
@@ -169,6 +170,30 @@ const App = (() => {
     document.getElementById('dropdown-archivo-facturacion').addEventListener('click', (e) => {
       e.preventDefault();
       Archivo.openBilling();
+    });
+  }
+
+  // ---------- CUENTA ----------
+  function bindAccount() {
+    const user = Auth.getCurrentUser();
+    const email = user?.email || '';
+    const name = user?.user_metadata?.name || '';
+    const label = name || email || 'Mi cuenta';
+
+    document.getElementById('account-name').textContent = label;
+    document.getElementById('account-email').textContent = name ? email : '';
+    document.getElementById('account-initial').textContent = label.trim().charAt(0).toUpperCase();
+    document.getElementById('btn-account').setAttribute('aria-label', email ? `Cuenta de ${email}` : 'Cuenta');
+
+    document.getElementById('dropdown-logout').addEventListener('click', async () => {
+      const confirmed = await UI.confirm('Cerrar sesión', 'Tus datos quedan guardados y se sincronizan al volver a entrar.');
+      if (!confirmed) return;
+      const { error } = await Auth.signOut();
+      if (error) {
+        UI.toast('No se pudo cerrar la sesión', 'error');
+        return;
+      }
+      location.reload();
     });
   }
 
