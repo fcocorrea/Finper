@@ -70,6 +70,41 @@ const TableView = (() => {
     });
   }
 
+  // Celdas de una fila de totales: la primera columna lleva la etiqueta y cada
+  // columna de moneda muestra la suma de `rows`. El resto queda vacío para no
+  // romper el alineado de la tabla.
+  function _totalCells(columns, rows) {
+    return columns.map((col, i) => {
+      if (i === 0) return '';
+      if (col.type !== 'currency') return '<td></td>';
+      const sum = rows.reduce((acc, row) => acc + Store.parseCurrency(row[col.key]), 0);
+      return `<td class="num">${UI.formatCLP(sum)}</td>`;
+    }).join('');
+  }
+
+  function _totalsFooter(columns, rows) {
+    return `<tfoot><tr class="table-total">
+      <th scope="row">Total</th>${_totalCells(columns, rows)}
+    </tr></tfoot>`;
+  }
+
+  // Las cuentas se leen mejor separadas por lo que falta cobrar y lo que falta
+  // pagar, no como una sola suma.
+  const ACCOUNT_TOTALS = [
+    { label: 'Cuentas por cobrar', tipo: 'Cuentas por cobrar' },
+    { label: 'Cuentas por pagar', tipo: 'Cuentas por pagar' },
+  ];
+
+  function _accountTotalsFooter(columns, rows) {
+    const totals = ACCOUNT_TOTALS.map(({ label, tipo }) => {
+      const group = rows.filter(row => row.tipo === tipo);
+      return `<tr class="table-total">
+        <th scope="row">${label}</th>${_totalCells(columns, group)}
+      </tr>`;
+    }).join('');
+    return `<tfoot>${totals}</tfoot>`;
+  }
+
   function render(dataType, months, drillFilter = null) {
     const ctx = `${dataType}|${months.map(({month, year}) => `${month}-${year}`).join(',')}`;
     if (ctx !== _lastCtx) {
@@ -79,9 +114,9 @@ const TableView = (() => {
 
     const container = document.getElementById('view-table');
     const columns = Store.getColumns(dataType);
-    let data = (dataType === 'accounts')
-      ? Store.getAll(dataType)
-      : Store.getByMonths(dataType, months);
+    // Igual que el dashboard y la tabla dinámica: el período activo filtra todos
+    // los tipos, incluidos "Cuentas" (según el modo de fecha elegido).
+    let data = Store.getByMonths(dataType, months);
 
     if (drillFilter) {
       data = Array.isArray(drillFilter.value)
@@ -140,7 +175,16 @@ const TableView = (() => {
       });
     }
 
-    html += `</tbody></table></div>`;
+    html += `</tbody>`;
+
+    // Totales de las filas visibles (período activo + filtro de columna + drill-down).
+    if (sorted.length) {
+      html += dataType === 'accounts'
+        ? _accountTotalsFooter(columns, sorted)
+        : _totalsFooter(columns, sorted);
+    }
+
+    html += `</table></div>`;
     container.innerHTML = html;
 
     if (drillFilter) {
@@ -405,7 +449,12 @@ const TableView = (() => {
         <td class="pivot-cell-value pivot-pct">${_pct(total, grandTotal)}</td>
       </tr>`;
     });
-    html += `</tbody></table></div>`;
+    html += `<tr class="pivot-total">
+      <td><strong>Total</strong></td>
+      <td></td>
+      <td class="pivot-cell-value">${UI.formatCLP(grandTotal)}</td>
+      <td class="pivot-cell-value pivot-pct">100%</td>
+    </tr></tbody></table></div>`;
     container.innerHTML = html;
     _bindPivotDrill(container);
   }
