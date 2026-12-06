@@ -16,13 +16,15 @@ const UI = (() => {
   }
 
   // ---------- CONFIRM DIALOG ----------
-  function confirm(title, message) {
+  function confirm(title, message, { confirmLabel = 'Eliminar', confirmVariant = 'danger' } = {}) {
     return new Promise(resolve => {
       const overlay = document.getElementById('confirm-overlay');
       document.getElementById('confirm-title').textContent = title;
       document.getElementById('confirm-message').textContent = message;
       const yesBtn = document.getElementById('confirm-yes');
       const noBtn = document.getElementById('confirm-no');
+      yesBtn.textContent = confirmLabel;
+      yesBtn.className = `btn btn-${confirmVariant}`;
       const returnFocus = document.activeElement;
       overlay.classList.add('active');
       noBtn.focus();

@@ -187,7 +187,11 @@ const App = (() => {
     document.getElementById('btn-account').setAttribute('aria-label', email ? `Cuenta de ${email}` : 'Cuenta');
 
     document.getElementById('dropdown-logout').addEventListener('click', async () => {
-      const confirmed = await UI.confirm('Cerrar sesión', 'Tus datos quedan guardados y se sincronizan al volver a entrar.');
+      const confirmed = await UI.confirm(
+        'Cerrar sesión',
+        'Tus datos quedan guardados y se sincronizan al volver a entrar.',
+        { confirmLabel: 'Aceptar', confirmVariant: 'primary' }
+      );
       if (!confirmed) return;
       const { error } = await Auth.signOut();
       if (error) {
