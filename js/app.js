@@ -414,13 +414,27 @@ const App = (() => {
       // Último valor escrito por nosotros: si el usuario lo edita, se respeta.
       let autoMesPago = mesPagoInput.value.trim();
 
-      function syncCardMesPago() {
+      // Gasto sin facturación (cuenta corriente): la transacción y el pago
+      // caen en el mismo mes.
+      function mesPagoFromFecha(fechaStr) {
+        const date = UI.parseDateDMY(fechaStr);
+        return date ? UI.formatDateMY(date) : '';
+      }
+
+      function syncMesPago() {
         const cuotasGroup = document.getElementById('cuotas-group');
         const isCuotas = medioPagoSelect.value === 'Tarjeta de crédito en cuotas';
         cuotasGroup.classList.toggle('hidden', !isCuotas);
 
         mesPagoHint.classList.add('hidden');
-        if (!Store.isCardPayment(medioPagoSelect.value)) return;
+        if (!Store.isCardPayment(medioPagoSelect.value)) {
+          const sameMonth = mesPagoFromFecha(fechaInput.value.trim());
+          if (sameMonth) {
+            mesPagoInput.value = sameMonth;
+            autoMesPago = sameMonth;
+          }
+          return;
+        }
 
         if (!Store.getBillingDate()) {
           mesPagoHint.textContent = 'Configura Archivo → Fecha Facturación para calcularlo automáticamente.';
@@ -445,10 +459,8 @@ const App = (() => {
         mesPagoHint.classList.remove('hidden');
       }
 
-      medioPagoSelect.addEventListener('change', syncCardMesPago);
-      fechaInput.addEventListener('change', () => {
-        if (Store.isCardPayment(medioPagoSelect.value)) syncCardMesPago();
-      });
+      medioPagoSelect.addEventListener('change', syncMesPago);
+      fechaInput.addEventListener('change', syncMesPago);
 
       // Autocomplete for comment with category prediction
       UI.setupAutocomplete(
@@ -485,7 +497,7 @@ const App = (() => {
 
       const saveExpense = () => {
         const fecha = document.getElementById('add-fecha').value.trim();
-        const mesPago = document.getElementById('add-mesPago').value.trim();
+        let mesPago = document.getElementById('add-mesPago').value.trim();
         const categoria = document.getElementById('add-categoria').value;
         const gasto = parseInt(document.getElementById('add-gasto').value) || 0;
         const comentario = document.getElementById('add-comentario').value.trim();
@@ -496,6 +508,17 @@ const App = (() => {
         if (!fecha || !gasto || !categoria || !tipo || !medioPago) {
           UI.toast('Completa los campos obligatorios', 'warning');
           return false;
+        }
+
+        // Cuenta corriente no factura: el mes de pago siempre es el de la
+        // transacción, aunque el campo se haya editado a mano.
+        if (medioPago === 'Cuenta corriente') {
+          const sameMonth = mesPagoFromFecha(fecha);
+          if (sameMonth) {
+            mesPago = sameMonth;
+            mesPagoInput.value = sameMonth;
+            autoMesPago = sameMonth;
+          }
         }
 
         if (medioPago === 'Tarjeta de crédito en cuotas' && cuotas >= 2) {
