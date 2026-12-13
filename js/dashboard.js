@@ -3,6 +3,9 @@
 const Dashboard = (() => {
   let barChart = null;
   let accountsChart = null;
+  // El Resumen es una vista de solo gráficos: se guardan las instancias para
+  // destruirlas antes de re-renderizar y no dejar canvases huérfanos.
+  const resumenCharts = [];
 
   // Colores de los gráficos: se leen de los tokens del CSS en cada render para
   // seguir el tema claro/oscuro y mantener una sola fuente de verdad.
@@ -13,7 +16,11 @@ const Dashboard = (() => {
     get savings() { return _token('--chart-savings'); },
     get text() { return _token('--color-text'); },
     get muted() { return _token('--color-muted'); },
+    get surface() { return _token('--color-surface'); },
     get grid() { return _token('--chart-grid'); },
+    get accent() { return _token('--color-accent'); },
+    get free() { return _token('--fill-success'); },
+    get danger() { return _token('--fill-danger'); },
     fade(hex) {
       const n = parseInt(hex.slice(1), 16);
       return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, 0.12)`;
@@ -22,6 +29,7 @@ const Dashboard = (() => {
 
   function render(dataType, months) {
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    resumenCharts.splice(0).forEach(chart => chart.destroy());
     const container = document.getElementById('view-dashboard');
     if (dataType === 'resumen') {
       renderResumenDashboard(container, months);
@@ -39,153 +47,152 @@ const Dashboard = (() => {
   }
 
   // ---------- RESUMEN ----------
-  // Independent from renderExpensesDashboard — edit freely without touching Gastos.
+  // Overview de solo gráficos: gastos, ingresos, cuentas y ahorro se leen
+  // directamente de los charts, sin tarjetas de métricas intermedias.
+  // Texto al centro de un doughnut (ingreso total) sin plugins externos.
+  const centerLabelPlugin = {
+    id: 'centerLabel',
+    afterDraw(chart, _args, opts) {
+      if (!opts || !opts.value) return;
+      const arc = chart.getDatasetMeta(0)?.data?.[0];
+      if (!arc) return;
+      const { ctx } = chart;
+      const family = Chart.defaults.font.family;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = T.muted;
+      ctx.font = `500 11px ${family}`;
+      ctx.fillText(opts.label, arc.x, arc.y - 14);
+      ctx.fillStyle = T.text;
+      ctx.font = `700 16px ${family}`;
+      ctx.fillText(opts.value, arc.x, arc.y + 4);
+      if (opts.note) {
+        ctx.fillStyle = opts.noteColor || T.muted;
+        ctx.font = `600 11px ${family}`;
+        ctx.fillText(opts.note, arc.x, arc.y + 22);
+      }
+      ctx.restore();
+    },
+  };
+
+  function addResumenChart(id, config) {
+    const canvas = document.getElementById(id);
+    if (!canvas) return;
+    resumenCharts.push(new Chart(canvas.getContext('2d'), config));
+  }
+
+  const resumenEmpty = (text, hint) => `
+    <div class="resumen-empty">
+      <div class="resumen-empty-text">${text}</div>
+      <div class="resumen-empty-hint">${hint}</div>
+    </div>`;
+
   function renderResumenDashboard(container, months) {
+    const totalIncome  = months.reduce((s, { month, year }) => s + Store.getTotalIncome(month, year), 0);
+    const totalExpense = months.reduce((s, { month, year }) => s + Store.getTotalExpenses(month, year), 0);
+    const totalSavings = months.reduce((s, { month, year }) => s + Store.getTotalSavings(month, year), 0);
+    const accounts = Store.getByMonths('accounts', months);
+    const totalReceivable = accounts.filter(a => a.tipo === 'Cuentas por cobrar')
+      .reduce((s, a) => s + Store.parseCurrency(a.monto), 0);
+    const totalPayable = accounts.filter(a => a.tipo === 'Cuentas por pagar')
+      .reduce((s, a) => s + Store.parseCurrency(a.monto), 0);
+
     const isRange = months.length > 1;
-    const { month, year } = months[0];
-
-    if (!isRange) {
-      const totalIncome  = Store.getTotalIncome(month, year);
-      const totalExpense = Store.getTotalExpenses(month, year);
-      const totalSavings = Store.getTotalSavings(month, year);
-      const pctUsed = totalIncome > 0 ? ((totalExpense / totalIncome) * 100).toFixed(1) : 0;
-      const today = new Date();
-      const daysInMonth  = new Date(year, month, 0).getDate();
-      const currentDay   = (today.getFullYear() === year && today.getMonth() + 1 === month) ? today.getDate() : daysInMonth;
-      const remainingAfterSavings = totalIncome - totalExpense - totalSavings;
-      let prevMonth = month - 1, prevYear = year;
-      if (prevMonth < 1) { prevMonth = 12; prevYear--; }
-      const prevExpenses    = getExpensesToDay(prevMonth, prevYear, currentDay) + getSavingsToDay(prevMonth, prevYear, currentDay);
-      const currentExpenses = getExpensesToDay(month, year, currentDay) + getSavingsToDay(month, year, currentDay);
-      const comparison = prevExpenses > 0 ? (((currentExpenses - prevExpenses) / prevExpenses) * 100).toFixed(1) : 0;
-
-      container.innerHTML = `
-        <div class="metrics-grid fade-in">
-          <div class="metric-card">
-            <div class="metric-label">% Gastado del Ingreso</div>
-            <div class="metric-value ${pctUsed > 100 ? 'negative' : pctUsed > 80 ? 'warning' : 'positive'}">${pctUsed}%</div>
-            <div class="metric-detail">${UI.formatCLP(totalExpense)} de ${UI.formatCLP(totalIncome)}</div>
-          </div>
-          <div class="metric-card accent">
-            <div class="metric-label">Remanente del Mes</div>
-            <div class="metric-value ${remainingAfterSavings < 0 ? 'negative' : 'positive'}">${UI.formatCLP(remainingAfterSavings)}</div>
-            <div class="metric-detail">Ingresos – Gastos – Ahorros</div>
-          </div>
-          <div class="metric-card success">
-            <div class="metric-label">vs. Mes Anterior (día ${currentDay})</div>
-            <div class="metric-value ${comparison > 0 ? 'negative' : 'positive'}">${comparison}%</div>
-            <div class="metric-detail">${UI.formatCLP(currentExpenses)} vs ${UI.formatCLP(prevExpenses)}</div>
-          </div>
-        </div>
-        ${cardSummaryHTML()}
-        <div class="charts-grid fade-in">
-          <div class="chart-container">
-            <div class="card-header"><h3 class="card-title">Ingreso vs Gasto vs Ahorro</h3></div>
-            <canvas id="chart-resumen-totals"></canvas>
-          </div>
-        </div>`;
-
-      bindCardSummary(container);
-      renderResumenTotalsChart(totalIncome, totalExpense, totalSavings);
-      return;
-    }
-
-    // Multi-month
-    const totalIncome  = months.reduce((s, {month: m, year: y}) => s + Store.getTotalIncome(m, y), 0);
-    const totalExpense = months.reduce((s, {month: m, year: y}) => s + Store.getTotalExpenses(m, y), 0);
-    const totalSavings = months.reduce((s, {month: m, year: y}) => s + Store.getTotalSavings(m, y), 0);
-    const remaining    = totalIncome - totalExpense;
-    const remainingAfterSavings = totalIncome - totalExpense - totalSavings;
+    const first = months[0];
+    const last = months[months.length - 1];
+    const periodLabel = isRange
+      ? `${UI.getMonthLabel(first.month, first.year)} – ${UI.getMonthLabel(last.month, last.year)}`
+      : UI.getMonthLabel(first.month, first.year);
+    const periodWord = isRange ? 'del período' : 'del mes';
+    const trendMonths = isRange ? months : lastMonths(first, 6);
+    const hasFlow = totalIncome > 0 || totalExpense > 0 || totalSavings > 0 || totalPayable > 0;
+    const hasTrend = trendMonths.some(({ month, year }) =>
+      Store.getTotalIncome(month, year) + Store.getTotalExpenses(month, year) + Store.getTotalSavings(month, year) > 0);
+    const cardSummary = Store.getCardSummary();
 
     container.innerHTML = `
-      <div class="metrics-grid fade-in">
-        <div class="metric-card">
-          <div class="metric-label">Total Gastos (${months.length} meses)</div>
-          <div class="metric-value negative">${UI.formatCLP(totalExpense)}</div>
-          <div class="metric-detail">Promedio: ${UI.formatCLP(Math.round(totalExpense / months.length))}/mes</div>
-        </div>
-        <div class="metric-card success">
-          <div class="metric-label">Total Ingresos (${months.length} meses)</div>
-          <div class="metric-value positive">${UI.formatCLP(totalIncome)}</div>
-          <div class="metric-detail">Promedio: ${UI.formatCLP(Math.round(totalIncome / months.length))}/mes</div>
-        </div>
-        <div class="metric-card accent">
-          <div class="metric-label">Balance del Rango</div>
-          <div class="metric-value ${remaining >= 0 ? 'positive' : 'negative'}">${UI.formatCLP(remaining)}</div>
-          <div class="metric-detail">Ingresos – Gastos</div>
-        </div>
-      </div>
-      ${cardSummaryHTML()}
-      <div class="charts-grid fade-in">
-        <div class="chart-container">
-          <div class="card-header"><h3 class="card-title">Ingreso vs Gasto vs Ahorro</h3></div>
-          <canvas id="chart-resumen-totals"></canvas>
-          <div class="chart-balance ${remainingAfterSavings >= 0 ? 'positive' : 'negative'}">
-            <span class="chart-balance-label">Remanente del período</span>
-            <span class="chart-balance-value">${UI.formatCLP(remainingAfterSavings)}</span>
+      <div class="resumen-grid fade-in">
+        <div class="chart-container resumen-panel">
+          <div class="card-header">
+            <h3 class="card-title">Flujo ${periodWord}</h3>
+            <span class="card-subtitle">${periodLabel}</span>
           </div>
+          ${hasFlow
+            ? '<div class="resumen-chart"><canvas id="chart-resumen-flow" role="img" aria-label="Distribución del ingreso entre gastos, ahorro, cuentas por pagar y disponible"></canvas></div>'
+            : resumenEmpty('Sin movimientos', 'Registra un ingreso o un gasto para ver el flujo.')}
         </div>
+
+        <div class="chart-container resumen-panel resumen-panel--wide">
+          <div class="card-header">
+            <h3 class="card-title">Evolución</h3>
+            <span class="card-subtitle">${isRange ? 'Meses seleccionados' : 'Últimos 6 meses'}</span>
+          </div>
+          ${hasTrend
+            ? '<div class="resumen-chart"><canvas id="chart-resumen-trend" role="img" aria-label="Ingresos, gastos y ahorro por mes"></canvas></div>'
+            : resumenEmpty('Sin datos aún', 'Cuando registres movimientos verás la evolución mes a mes.')}
+        </div>
+
+        <div class="chart-container resumen-panel">
+          <div class="card-header">
+            <h3 class="card-title">Cuentas</h3>
+            <span class="card-subtitle">${accounts.length
+              ? `${UI.formatCLP(totalReceivable)} por cobrar · ${UI.formatCLP(totalPayable)} por pagar`
+              : ''}</span>
+          </div>
+          ${accounts.length
+            ? '<div class="resumen-chart"><canvas id="chart-resumen-accounts" role="img" aria-label="Cuentas por cobrar y por pagar por persona"></canvas></div>'
+            : resumenEmpty('Sin cuentas', 'No hay cuentas por cobrar ni por pagar en el período.')}
+        </div>
+
+        <div class="chart-container resumen-panel">
+          <div class="card-header">
+            <h3 class="card-title">Ahorros</h3>
+            <span class="card-subtitle">${UI.formatCLP(totalSavings)}</span>
+          </div>
+          ${totalSavings > 0
+            ? '<div class="resumen-chart"><canvas id="chart-resumen-savings" role="img" aria-label="Ahorro por categoría"></canvas></div>'
+            : resumenEmpty('Sin ahorros', 'Aún no registras ahorros en el período.')}
+        </div>
+
+        ${cardSummaryHTML(cardSummary)}
       </div>`;
 
+    if (hasFlow) renderResumenFlowChart(totalIncome, totalExpense, totalSavings, totalPayable);
+    if (hasTrend) renderResumenTrendChart(trendMonths);
+    if (accounts.length) renderResumenAccountsChart(accounts);
+    if (totalSavings > 0) renderResumenSavingsChart(months);
+    if (cardSummary) renderResumenCardChart(cardSummary);
     bindCardSummary(container);
-    renderResumenTotalsChart(totalIncome, totalExpense, totalSavings);
   }
 
   // Lo que se pagará con la tarjeta en los próximos meses. No depende del mes
   // seleccionado: mira hacia adelante desde la próxima facturación.
-  function cardSummaryHTML() {
-    const summary = Store.getCardSummary();
+  function cardSummaryHTML(summary) {
     if (!summary) {
       return `
-        <div class="chart-container card-summary fade-in">
+        <div class="chart-container resumen-panel resumen-panel--full-md">
           <div class="card-header"><h3 class="card-title">Tarjeta de crédito</h3></div>
-          <div class="empty-state">
-            <div class="empty-state-text">Configura tu fecha de facturación</div>
-            <div class="empty-state-hint">Con ella verás cuánto pagarás en tu próxima factura y en los meses siguientes.</div>
-            <button class="btn btn-primary mt-4" id="card-config-billing">Configurar fecha de facturación</button>
+          <div class="resumen-empty">
+            <div class="resumen-empty-text">Configura tu fecha de facturación</div>
+            <div class="resumen-empty-hint">Con ella verás cuánto pagarás cada mes.</div>
+            <button class="btn btn-primary" id="card-config-billing">Configurar fecha</button>
           </div>
         </div>`;
     }
 
-    const { billing, daysToBilling, next, pending, schedule } = summary;
-    const monthLabel = ({ month, year }) => UI.getMonthLabel(month, year);
+    const { billing, daysToBilling, schedule } = summary;
     const cutIn = daysToBilling <= 0 ? 'hoy' : daysToBilling === 1 ? 'mañana' : `en ${daysToBilling} días`;
-    const purchases = next.count === 1 ? '1 compra' : `${next.count} compras`;
-    const installmentsDetail = pending.count
-      ? `${pending.count} ${pending.count === 1 ? 'cuota pendiente' : 'cuotas pendientes'} hasta ${monthLabel(pending.last)}`
-      : 'No quedan cuotas después de esta factura';
-    const maxTotal = Math.max(...schedule.map(row => row.total), 1);
-
-    const rows = schedule.map(row => `
-      <div class="budget-row">
-        <div class="budget-row-header">
-          <span><span class="budget-row-category">${monthLabel(row)}</span>${row.installments
-            ? `<span class="budget-row-detail">incluye ${UI.formatCLP(row.installments)} en cuotas</span>` : ''}</span>
-          <span class="budget-row-amounts">${UI.formatCLP(row.total)}</span>
-        </div>
-        <div class="budget-bar"><div class="budget-bar-fill primary" style="width:${(row.total / maxTotal) * 100}%"></div></div>
-      </div>`).join('');
-
+    const hasPayments = schedule.some(row => row.total > 0);
     return `
-      <div class="chart-container card-summary fade-in">
+      <div class="chart-container resumen-panel resumen-panel--full-md">
         <div class="card-header">
           <h3 class="card-title">Tarjeta de crédito</h3>
-          <span class="card-subtitle">Próximo corte: ${UI.formatDateDMY(billing)} (${cutIn})</span>
+          <span class="card-subtitle">Corte ${UI.formatDateDMY(billing)} (${cutIn})</span>
         </div>
-        <div class="card-summary-stats">
-          <div>
-            <div class="metric-label">Próxima factura</div>
-            <div class="metric-value">${UI.formatCLP(next.total)}</div>
-            <div class="metric-detail">Se paga en ${monthLabel(next)}, ${purchases}</div>
-          </div>
-          <div>
-            <div class="metric-label">Cuotas posteriores</div>
-            <div class="metric-value">${UI.formatCLP(pending.total)}</div>
-            <div class="metric-detail">${installmentsDetail}</div>
-          </div>
-        </div>
-        <h4 class="card-section-title">Pagos de tarjeta por mes</h4>
-        ${rows}
+        ${hasPayments
+          ? '<div class="resumen-chart"><canvas id="chart-resumen-card" role="img" aria-label="Pagos de tarjeta por mes"></canvas></div>'
+          : resumenEmpty('Sin pagos de tarjeta', 'No hay compras con tarjeta en los próximos meses.')}
       </div>`;
   }
 
@@ -193,30 +200,234 @@ const Dashboard = (() => {
     container.querySelector('#card-config-billing')?.addEventListener('click', () => Archivo.openBilling());
   }
 
-  function renderResumenTotalsChart(income, expense, savings) {
-    const ctx = document.getElementById('chart-resumen-totals');
-    if (!ctx) return;
-    new Chart(ctx.getContext('2d'), {
-      type: 'bar',
+  // Reparto del ingreso: a dónde se fueron los gastos, el ahorro y las cuentas
+  // por pagar, y cuánto queda libre (o falta) en el período.
+  function renderResumenFlowChart(income, expense, savings, payable) {
+    const slices = [
+      ['Gastos', expense, T.expense],
+      ['Ahorro', savings, T.savings],
+      ['Cuentas por pagar', payable, T.accent],
+    ].filter(([, value]) => value > 0);
+    const free = income - expense - savings - payable;
+    if (free > 0) slices.push(['Disponible', free, T.free]);
+    const total = slices.reduce((s, [, value]) => s + value, 0);
+
+    addResumenChart('chart-resumen-flow', {
+      type: 'doughnut',
       data: {
-        labels: ['Ingreso', 'Gasto', 'Ahorro'],
+        labels: slices.map(([label]) => label),
         datasets: [{
-          data: [income, expense, savings],
-          backgroundColor: [T.income, T.expense, T.savings],
-          borderRadius: 6, maxBarThickness: 80,
-        }]
+          data: slices.map(([, value]) => value),
+          backgroundColor: slices.map(([, , color]) => color),
+          borderColor: T.surface,
+          borderWidth: 2,
+          hoverOffset: 4,
+        }],
       },
       options: {
         responsive: true,
+        maintainAspectRatio: false,
+        cutout: '64%',
         plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { label: ctx => UI.formatCLP(ctx.raw) } }
+          legend: {
+            position: 'bottom',
+            labels: { color: T.text, usePointStyle: true, boxWidth: 8, font: { size: 10 }, padding: 10 },
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.label}: ${UI.formatCLP(ctx.raw)} (${total ? Math.round((ctx.raw / total) * 100) : 0}%)`,
+            },
+          },
+          centerLabel: {
+            label: 'Ingresos',
+            value: UI.formatCLP(income),
+            note: free < 0 ? `Déficit ${UI.formatCLP(-free)}` : '',
+            noteColor: T.danger,
+          },
+        },
+      },
+      plugins: [centerLabelPlugin],
+    });
+  }
+
+  function renderResumenTrendChart(trendMonths) {
+    const labels = trendMonths.map(({ month, year }) => shortMonthLabel(month, year));
+    const fullLabels = trendMonths.map(({ month, year }) => UI.getMonthLabel(month, year));
+    const series = (label, color, values) => ({
+      label,
+      data: values,
+      borderColor: color,
+      backgroundColor: T.fade(color),
+      tension: 0.35,
+      borderWidth: 2,
+      pointRadius: 3,
+      pointBackgroundColor: color,
+      pointBorderWidth: 0,
+    });
+
+    addResumenChart('chart-resumen-trend', {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          series('Ingresos', T.income, trendMonths.map(({ month, year }) => Store.getTotalIncome(month, year))),
+          series('Gastos', T.expense, trendMonths.map(({ month, year }) => Store.getTotalExpenses(month, year))),
+          series('Ahorro', T.savings, trendMonths.map(({ month, year }) => Store.getTotalSavings(month, year))),
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: T.text, usePointStyle: true, boxWidth: 8, font: { size: 10 }, padding: 10 },
+          },
+          tooltip: {
+            callbacks: {
+              title: items => fullLabels[items[0].dataIndex],
+              label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}`,
+            },
+          },
         },
         scales: {
-          x: { ticks: { color: T.text, font: { weight: '600' } }, grid: { display: false } },
-          y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } }
-        }
-      }
+          x: { ticks: { color: T.muted, font: { size: 10 } }, grid: { color: T.grid } },
+          y: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } },
+        },
+      },
+    });
+  }
+
+  function renderResumenAccountsChart(accounts) {
+    const personMap = {};
+    accounts.forEach(a => {
+      if (a.tipo !== 'Cuentas por cobrar' && a.tipo !== 'Cuentas por pagar') return;
+      const name = a.persona || 'Desconocido';
+      if (!personMap[name]) personMap[name] = { cobrar: 0, pagar: 0 };
+      const amount = Store.parseCurrency(a.monto);
+      if (a.tipo === 'Cuentas por cobrar') personMap[name].cobrar += amount;
+      else personMap[name].pagar += amount;
+    });
+    const persons = Object.entries(personMap)
+      .sort(([, a], [, b]) => (b.cobrar + b.pagar) - (a.cobrar + a.pagar));
+
+    addResumenChart('chart-resumen-accounts', {
+      type: 'bar',
+      data: {
+        labels: persons.map(([name]) => name),
+        datasets: [
+          { label: 'Por cobrar', data: persons.map(([, v]) => v.cobrar), backgroundColor: T.income, borderRadius: 4, maxBarThickness: 18 },
+          { label: 'Por pagar', data: persons.map(([, v]) => v.pagar), backgroundColor: T.expense, borderRadius: 4, maxBarThickness: 18 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: 'y',
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: T.text, usePointStyle: true, boxWidth: 8, font: { size: 10 }, padding: 10 },
+          },
+          tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}` } },
+        },
+        scales: {
+          x: { ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } },
+          y: { ticks: { color: T.text, font: { size: 11, weight: '600' } }, grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  function renderResumenSavingsChart(months) {
+    const map = {};
+    Store.getByMonths('savings', months).forEach(r => {
+      const cat = r.categoria || 'Sin categoría';
+      map[cat] = (map[cat] || 0) + Store.parseCurrency(r.monto);
+    });
+    let sorted = Object.entries(map).sort((a, b) => b[1] - a[1]);
+    // Muchas categorías hacen ilegible el doughnut: se agrupan las menores en "Otras".
+    if (sorted.length > 5) {
+      const rest = sorted.slice(5).reduce((s, [, value]) => s + value, 0);
+      sorted = [...sorted.slice(0, 5), ['Otras', rest]];
+    }
+    const total = sorted.reduce((s, [, value]) => s + value, 0);
+
+    addResumenChart('chart-resumen-savings', {
+      type: 'doughnut',
+      data: {
+        labels: sorted.map(([cat]) => cat),
+        datasets: [{
+          data: sorted.map(([, value]) => value),
+          backgroundColor: chartColors(sorted.length),
+          borderColor: T.surface,
+          borderWidth: 2,
+          hoverOffset: 4,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: T.text, usePointStyle: true, boxWidth: 8, font: { size: 10 }, padding: 8 },
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.label}: ${UI.formatCLP(ctx.raw)} (${total ? Math.round((ctx.raw / total) * 100) : 0}%)`,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  function renderResumenCardChart(summary) {
+    const { schedule } = summary;
+    const labels = schedule.map(({ month, year }) => shortMonthLabel(month, year));
+    const fullLabels = schedule.map(({ month, year }) => UI.getMonthLabel(month, year));
+
+    addResumenChart('chart-resumen-card', {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Compras del mes',
+            data: schedule.map(row => Math.max(row.total - row.installments, 0)),
+            backgroundColor: T.expense, borderRadius: 4, maxBarThickness: 26, stack: 'pagos',
+          },
+          {
+            label: 'En cuotas',
+            data: schedule.map(row => row.installments),
+            backgroundColor: T.savings, borderRadius: 4, maxBarThickness: 26, stack: 'pagos',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: T.text, usePointStyle: true, boxWidth: 8, font: { size: 10 }, padding: 10 },
+          },
+          tooltip: {
+            callbacks: {
+              title: items => fullLabels[items[0].dataIndex],
+              label: ctx => `${ctx.dataset.label}: ${UI.formatCLP(ctx.raw)}`,
+              footer: items => `Total: ${UI.formatCLP(schedule[items[0].dataIndex].total)}`,
+            },
+          },
+        },
+        scales: {
+          x: { stacked: true, ticks: { color: T.muted, font: { size: 10 } }, grid: { display: false } },
+          y: { stacked: true, ticks: { color: T.muted, callback: v => UI.formatCLP(v) }, grid: { color: T.grid } },
+        },
+      },
     });
   }
 
@@ -692,16 +903,18 @@ const Dashboard = (() => {
   }
 
   // ---------- HELPERS ----------
-  function getExpensesToDay(month, year, day) {
-    return Store.getByMonth('expenses', month, year)
-      .filter(e => { const p = Store.parseRecordDate('expenses', e.fecha); return p && p.day <= day; })
-      .reduce((sum, e) => sum + Store.parseCurrency(e.gasto), 0);
+  function lastMonths({ month, year }, count) {
+    const months = [];
+    for (let i = count - 1; i >= 0; i--) {
+      let m = month - i, y = year;
+      while (m < 1) { m += 12; y--; }
+      months.push({ month: m, year: y });
+    }
+    return months;
   }
 
-  function getSavingsToDay(month, year, day) {
-    return Store.getByMonth('savings', month, year)
-      .filter(s => { const p = Store.parseRecordDate('savings', s.fecha); return p && p.day <= day; })
-      .reduce((sum, s) => sum + Store.parseCurrency(s.monto), 0);
+  function shortMonthLabel(month, year) {
+    return `${UI.MONTH_NAMES[month - 1].slice(0, 3)} ${String(year).slice(-2)}`;
   }
 
   // ---------- PRESUPUESTO ----------

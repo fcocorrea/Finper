@@ -253,7 +253,6 @@ h3 {
 .num,
 .metric-value,
 .month-display,
-.chart-balance-value,
 .budget-row-amounts,
 .pivot-cell-value {
   font-variant-numeric: tabular-nums;
@@ -809,24 +808,6 @@ h3 {
 .metric-value.negative { color: var(--color-danger); }
 .metric-value.warning { color: var(--color-warning); }
 
-.card-summary {
-  margin-bottom: var(--space-4);
-}
-
-.card-summary-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--space-5);
-  margin-bottom: var(--space-5);
-}
-
-.card-section-title {
-  margin-bottom: var(--space-3);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
 .charts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
@@ -843,29 +824,64 @@ h3 {
   max-height: 350px;
 }
 
-.chart-balance {
+/* Resumen: panel de solo gráficos. La rejilla de 12 columnas mezcla un gráfico
+   ancho (evolución) con dos columnas de gráficos compactos. */
+.resumen-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.resumen-panel {
+  grid-column: span 4;
   display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.resumen-panel--wide {
+  grid-column: span 8;
+}
+
+.resumen-chart {
+  position: relative;
+  height: 16rem;
+  min-height: 0;
+}
+
+.resumen-panel--wide .resumen-chart {
+  height: 17rem;
+}
+
+.resumen-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  margin-top: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 16rem;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface-2);
+  text-align: center;
+}
+
+.resumen-empty-text {
   font-size: var(--text-sm);
-}
-
-.chart-balance-label {
-  color: var(--color-muted);
-  font-weight: 500;
-}
-
-.chart-balance-value {
   font-weight: 600;
-  font-size: var(--text-base);
+  color: var(--color-text);
 }
 
-.chart-balance.positive .chart-balance-value { color: var(--color-success); }
-.chart-balance.negative .chart-balance-value { color: var(--color-danger); }
+.resumen-empty-hint {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.resumen-empty .btn {
+  margin-top: var(--space-2);
+}
 
 /* Presupuesto */
 .budget-row {
@@ -1838,6 +1854,72 @@ h3 {
   min-width: 0;
 }
 
+/* Arranque: algo visible mientras cargan las librerías externas y, si alguna
+   falla, un aviso legible en lugar de una pantalla en blanco. */
+.boot-loading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8);
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.boot-spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid color-mix(in srgb, var(--color-muted) 35%, transparent);
+  border-top-color: var(--color-primary);
+  border-radius: var(--radius-full);
+  animation: bootSpin 0.7s linear infinite;
+}
+
+@keyframes bootSpin {
+  to { transform: rotate(360deg); }
+}
+
+.boot-error {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: var(--space-8) var(--space-6);
+  background: var(--color-surface-2);
+}
+
+.boot-error-card {
+  max-width: 26rem;
+  text-align: center;
+}
+
+.boot-error-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin: 0 auto var(--space-4);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fill-danger) 15%, transparent);
+  color: var(--color-danger);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.boot-error-title {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.boot-error-message {
+  margin-bottom: var(--space-5);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 .auth-layout {
   display: flex;
   flex: 1;
@@ -2073,6 +2155,11 @@ h3 {
   .nav-divider {
     margin-inline: var(--space-2);
   }
+
+  /* Resumen: dos gráficos por fila; la tarjeta ocupa la fila completa */
+  .resumen-panel { grid-column: span 6; }
+  .resumen-panel--wide { grid-column: span 6; }
+  .resumen-panel--full-md { grid-column: span 12; }
 }
 
 /* Móvil: la navegación pasa a una barra inferior */
@@ -2138,6 +2225,13 @@ h3 {
 
   .main-content {
     padding-top: var(--space-4);
+  }
+
+  /* Resumen: una columna en móvil */
+  .resumen-panel,
+  .resumen-panel--wide,
+  .resumen-panel--full-md {
+    grid-column: span 12;
   }
 
   .toolbar {
