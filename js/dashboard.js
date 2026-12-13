@@ -58,19 +58,28 @@ const Dashboard = (() => {
       if (!arc) return;
       const { ctx } = chart;
       const family = Chart.defaults.font.family;
+      const hasDaily = Boolean(opts.daily);
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = T.muted;
       ctx.font = `500 11px ${family}`;
-      ctx.fillText(opts.label, arc.x, arc.y - 14);
+      ctx.fillText(opts.label, arc.x, arc.y + (hasDaily ? -26 : -14));
       ctx.fillStyle = T.text;
       ctx.font = `700 16px ${family}`;
-      ctx.fillText(opts.value, arc.x, arc.y + 4);
+      ctx.fillText(opts.value, arc.x, arc.y + (hasDaily ? -8 : 4));
       if (opts.note) {
         ctx.fillStyle = opts.noteColor || T.muted;
         ctx.font = `600 11px ${family}`;
         ctx.fillText(opts.note, arc.x, arc.y + 22);
+      }
+      if (opts.daily) {
+        ctx.fillStyle = T.muted;
+        ctx.font = `500 9px ${family}`;
+        ctx.fillText(opts.daily.label, arc.x, arc.y + 12);
+        ctx.fillStyle = opts.daily.color || T.text;
+        ctx.font = `700 13px ${family}`;
+        ctx.fillText(opts.daily.value, arc.x, arc.y + 27);
       }
       ctx.restore();
     },
@@ -110,6 +119,12 @@ const Dashboard = (() => {
     const hasTrend = trendMonths.some(({ month, year }) =>
       Store.getTotalIncome(month, year) + Store.getTotalExpenses(month, year) + Store.getTotalSavings(month, year) > 0);
     const cardSummary = Store.getCardSummary();
+    const free = totalIncome - totalExpense - totalSavings - totalPayable;
+    const daily = dailyAllowance(months, free);
+
+    const flowTitle = daily
+      ? ` title="Disponible ${UI.formatCLP(free)} entre los ${daily.daysLeft} días que quedan del mes"`
+      : '';
 
     container.innerHTML = `
       <div class="resumen-grid fade-in">
@@ -119,7 +134,7 @@ const Dashboard = (() => {
             <span class="card-subtitle">${periodLabel}</span>
           </div>
           ${hasFlow
-            ? '<div class="resumen-chart"><canvas id="chart-resumen-flow" role="img" aria-label="Distribución del ingreso entre gastos, ahorro, cuentas por pagar y disponible"></canvas></div>'
+            ? `<div class="resumen-chart"><canvas id="chart-resumen-flow" role="img"${flowTitle} aria-label="Distribución del ingreso entre gastos, ahorro, cuentas por pagar y disponible"></canvas></div>`
             : resumenEmpty('Sin movimientos', 'Registra un ingreso o un gasto para ver el flujo.')}
         </div>
 
@@ -158,7 +173,7 @@ const Dashboard = (() => {
         ${cardSummaryHTML(cardSummary)}
       </div>`;
 
-    if (hasFlow) renderResumenFlowChart(totalIncome, totalExpense, totalSavings, totalPayable);
+    if (hasFlow) renderResumenFlowChart(totalIncome, totalExpense, totalSavings, totalPayable, daily);
     if (hasTrend) renderResumenTrendChart(trendMonths);
     if (accounts.length) renderResumenAccountsChart(accounts);
     if (totalSavings > 0) renderResumenSavingsChart(months);
@@ -202,7 +217,7 @@ const Dashboard = (() => {
 
   // Reparto del ingreso: a dónde se fueron los gastos, el ahorro y las cuentas
   // por pagar, y cuánto queda libre (o falta) en el período.
-  function renderResumenFlowChart(income, expense, savings, payable) {
+  function renderResumenFlowChart(income, expense, savings, payable, daily) {
     const slices = [
       ['Gastos', expense, T.expense],
       ['Ahorro', savings, T.savings],
@@ -243,6 +258,11 @@ const Dashboard = (() => {
             value: UI.formatCLP(income),
             note: free < 0 ? `Déficit ${UI.formatCLP(-free)}` : '',
             noteColor: T.danger,
+            daily: free > 0 && daily ? {
+              label: 'Gasto diario permitido',
+              value: UI.formatCLP(daily.amount),
+              color: T.free,
+            } : null,
           },
         },
       },
@@ -915,6 +935,21 @@ const Dashboard = (() => {
 
   function shortMonthLabel(month, year) {
     return `${UI.MONTH_NAMES[month - 1].slice(0, 3)} ${String(year).slice(-2)}`;
+  }
+
+  // Gasto diario permitido: el disponible del mes repartido entre los días que
+  // quedan (incluye hoy). Solo aplica a un mes suelto, no a un rango, y no a
+  // meses ya terminados ni sin disponible.
+  function dailyAllowance(months, free) {
+    if (months.length > 1 || free <= 0) return null;
+    const { month, year } = months[0];
+    const today = new Date();
+    const index = year * 12 + month;
+    const todayIndex = today.getFullYear() * 12 + today.getMonth() + 1;
+    if (index < todayIndex) return null;
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const daysLeft = index === todayIndex ? daysInMonth - today.getDate() + 1 : daysInMonth;
+    return { daysLeft, amount: Math.floor(free / daysLeft) };
   }
 
   // ---------- PRESUPUESTO ----------
