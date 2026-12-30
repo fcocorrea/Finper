@@ -233,9 +233,30 @@ const UI = (() => {
     return '$' + num.toLocaleString('es-CL');
   }
 
+  // Acepta el año con 2 o 4 dígitos y lo deja siempre en el formato configurado
+  // (dd-mm-yy / mm-yy): "01-01-2027" → "01-01-27".
+  function normalizeDateDMY(value) {
+    if (typeof value !== 'string') return value;
+    const match = value.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{2}|\d{4})$/);
+    if (!match) return value;
+    const [, dd, mm, yyyy] = match;
+    return `${dd.padStart(2, '0')}-${mm.padStart(2, '0')}-${yyyy.slice(-2)}`;
+  }
+
+  function normalizeDateMY(value) {
+    if (typeof value !== 'string') return value;
+    const match = value.trim().match(/^(\d{1,2})-(\d{2}|\d{4})$/);
+    if (!match) return value;
+    const [, mm, yyyy] = match;
+    return `${mm.padStart(2, '0')}-${yyyy.slice(-2)}`;
+  }
+
   function formatDateDMY(date) {
     if (!date) return '';
-    if (typeof date === 'string' && date.includes('-') && date.length <= 8) return date;
+    if (typeof date === 'string') {
+      const normalized = normalizeDateDMY(date);
+      if (/^\d{2}-\d{2}-\d{2}$/.test(normalized)) return normalized;
+    }
     const d = new Date(date);
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -245,7 +266,10 @@ const UI = (() => {
 
   function formatDateMY(date) {
     if (!date) return '';
-    if (typeof date === 'string' && date.includes('-') && date.length <= 5) return date;
+    if (typeof date === 'string') {
+      const normalized = normalizeDateMY(date);
+      if (/^\d{2}-\d{2}$/.test(normalized)) return normalized;
+    }
     const d = new Date(date);
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const yy = String(d.getFullYear()).slice(-2);
@@ -403,7 +427,7 @@ const UI = (() => {
 
   return {
     toast, confirm, openModal, closeModal, closeAllModals, bindMenus, getTheme, toggleTheme, escapeHTML,
-    normalize, formatCLP, formatDateDMY, formatDateMY, parseDateDMY, parseDateMY,
+    normalize, formatCLP, normalizeDateDMY, normalizeDateMY, formatDateDMY, formatDateMY, parseDateDMY, parseDateMY,
     MONTH_NAMES, getMonthLabel,
     setupAutocomplete, renderSelectOptions, enableFormulaInput,
   };

@@ -268,7 +268,7 @@ const Importer = (() => {
 
   function _toDateDMY(val) {
     const d = _parseToDate(val);
-    if (!d) return String(val);
+    if (!d) return UI.normalizeDateDMY(String(val).trim());
     const dd = String(d.getUTCDate()).padStart(2, '0');
     const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
     const yy = String(d.getUTCFullYear()).slice(-2);
@@ -277,7 +277,7 @@ const Importer = (() => {
 
   function _toDateMY(val) {
     const d = _parseToDate(val);
-    if (!d) return String(val);
+    if (!d) return UI.normalizeDateMY(String(val).trim());
     const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
     const yy = String(d.getUTCFullYear()).slice(-2);
     return `${mm}-${yy}`;

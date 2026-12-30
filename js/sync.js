@@ -14,12 +14,19 @@ const Sync = (() => {
   let _db = null;
   let _catMap   = {};  // nombre → id
   let _catById  = {};  // id     → nombre
+  let _flushing = null;
+  let _retryTimer = null;
+
+  const DELETES_KEY = 'finper_sync_deletes';
 
   // ── Public init ───────────────────────────────────────────────
 
   function init() {
     _db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     _loadCategories();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => { flushPending(); });
+    }
   }
 
   // ── Date helpers ──────────────────────────────────────────────
@@ -88,7 +95,7 @@ const Sync = (() => {
     return {
       _supabase_id: row.id,
       fecha:        _isoToDMY(row.fecha),
-      mesPago:      row.mes_pago,
+      mesPago:      row.mes_pago ? UI.normalizeDateMY(row.mes_pago) : row.mes_pago,
       categoria:    row.categorias_gastos?.nombre || _catById[row.categoria_id] || '',
       gasto:        row.monto,
       comentario:   row.comentario  || '',
@@ -104,7 +111,7 @@ const Sync = (() => {
   function _rowToIncome(row) {
     return {
       _supabase_id: row.id,
-      fecha:        row.mes_periodo,
+      fecha:        row.mes_periodo ? UI.normalizeDateMY(row.mes_periodo) : row.mes_periodo,
       monto:        row.monto,
       fuente:       row.fuente || '',
       _created:     row.created_at,
@@ -132,7 +139,7 @@ const Sync = (() => {
     return {
       _supabase_id: row.id,
       fecha:        _isoToDMY(row.fecha),
-      mesPago:      row.mes_pago     || '',
+      mesPago:      row.mes_pago ? UI.normalizeDateMY(row.mes_pago) : '',
       categoria:    row.categoria    || '',
       monto:        row.monto,
       descripcion:  row.descripcion  || '',
@@ -159,6 +166,7 @@ const Sync = (() => {
       medio_pago:   _PAGO_TO_DB[r.medioPago] || r.medioPago || null,
       cuota_actual: r.cuotaActual || null,
       total_cuotas: r.totalCuotas || null,
+      updated_at:   new Date().toISOString(),
     };
   }
 
@@ -170,6 +178,7 @@ const Sync = (() => {
       mes_periodo: r.fecha,
       monto:       Store.parseCurrency(r.monto),
       fuente:      r.fuente || '',
+      updated_at:  new Date().toISOString(),
     };
   }
 
@@ -185,6 +194,7 @@ const Sync = (() => {
       fecha_pago:  r.fechaPago ? _myToISO(r.fechaPago) : _currentMonthISO(),
       cuota_actual: r.cuotaActual || null,
       total_cuotas: r.totalCuotas || null,
+      updated_at:  new Date().toISOString(),
     };
   }
 
@@ -199,6 +209,7 @@ const Sync = (() => {
       monto:       Store.parseCurrency(r.monto),
       descripcion: r.descripcion || null,
       institucion: r.institucion || null,
+      updated_at:  new Date().toISOString(),
     };
   }
 
@@ -247,16 +258,73 @@ const Sync = (() => {
     return Date.now().toString(36) + (++_seq).toString(36) + Math.random().toString(36).slice(2, 8);
   }
 
+  // ── Pending deletes (tombstones) ─────────────────────────────
+
+  function _readDeletes() {
+    try {
+      const list = JSON.parse(localStorage.getItem(DELETES_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch { return []; }
+  }
+
+  function _writeDeletes(list) {
+    localStorage.setItem(DELETES_KEY, JSON.stringify(list));
+  }
+
+  function _deleteKey(type, supabaseId) {
+    return `${type}:${supabaseId}`;
+  }
+
+  function _queueDelete(type, supabaseId) {
+    const list = _readDeletes();
+    const key = _deleteKey(type, supabaseId);
+    if (!list.some(d => _deleteKey(d.type, d.supabaseId) === key)) {
+      list.push({ type, supabaseId });
+      _writeDeletes(list);
+    }
+  }
+
+  function _unqueueDelete(type, supabaseId) {
+    const key = _deleteKey(type, supabaseId);
+    _writeDeletes(_readDeletes().filter(d => _deleteKey(d.type, d.supabaseId) !== key));
+  }
+
   // ── Merge helper ─────────────────────────────────────────────
   // Replaces confirmed records with fresh Supabase data while
-  // preserving local-only records (no _supabase_id) that haven't
-  // been pushed yet — so a failed or in-flight push never causes
-  // data loss on the next pull.
+  // preserving local-only records (no _supabase_id), local pending
+  // edits (_dirty), pending deletes and custom local columns — so a
+  // failed or in-flight push never causes data loss on the next pull.
 
-  function _mergeIntoStorage(key, supabaseRecords) {
+  function _mergeIntoStorage(type, key, supabaseRecords) {
     const local = JSON.parse(localStorage.getItem(key) || '[]');
-    const pending = local.filter(r => !r._supabase_id);
-    localStorage.setItem(key, JSON.stringify([...supabaseRecords, ...pending]));
+    const deleted = new Set(
+      _readDeletes().filter(d => d.type === type).map(d => String(d.supabaseId))
+    );
+    const localBySupabaseId = new Map();
+    const pendingAdds = [];
+    local.forEach(r => {
+      if (!r._supabase_id) pendingAdds.push(r);
+      else localBySupabaseId.set(String(r._supabase_id), r);
+    });
+
+    const remote = supabaseRecords
+      .filter(r => !deleted.has(String(r._supabase_id)))
+      .map(r => {
+        const localRecord = localBySupabaseId.get(String(r._supabase_id));
+        if (!localRecord) return r;
+        if (localRecord._dirty) return localRecord;
+        const extras = {};
+        Object.keys(localRecord).forEach(key => {
+          if (!(key in r) && key !== 'id' && key !== '_dirty') extras[key] = localRecord[key];
+        });
+        return Object.keys(extras).length ? { ...r, ...extras } : r;
+      });
+
+    const remoteIds = new Set(remote.map(r => String(r._supabase_id)));
+    const dirtyOnly = [...localBySupabaseId.values()]
+      .filter(r => r._dirty && !remoteIds.has(String(r._supabase_id)));
+
+    localStorage.setItem(key, JSON.stringify([...remote, ...dirtyOnly, ...pendingAdds]));
   }
 
   // ── Pull: Supabase → localStorage ────────────────────────────
@@ -282,28 +350,28 @@ const Sync = (() => {
         ok = false;
         console.error('[Sync] pull expenses:', expRes.error.message);
       } else {
-        _mergeIntoStorage('finper_expenses', expRes.data.map(r => ({ id: _newId(), ..._rowToExpense(r) })));
+        _mergeIntoStorage('expenses', 'finper_expenses', expRes.data.map(r => ({ id: _newId(), ..._rowToExpense(r) })));
       }
 
       if (incRes.error) {
         ok = false;
         console.error('[Sync] pull incomes:', incRes.error.message);
       } else {
-        _mergeIntoStorage('finper_incomes', incRes.data.map(r => ({ id: _newId(), ..._rowToIncome(r) })));
+        _mergeIntoStorage('incomes', 'finper_incomes', incRes.data.map(r => ({ id: _newId(), ..._rowToIncome(r) })));
       }
 
       if (accRes.error) {
         ok = false;
         console.error('[Sync] pull accounts:', accRes.error.message);
       } else {
-        _mergeIntoStorage('finper_accounts', accRes.data.map(r => ({ id: _newId(), ..._rowToAccount(r) })));
+        _mergeIntoStorage('accounts', 'finper_accounts', accRes.data.map(r => ({ id: _newId(), ..._rowToAccount(r) })));
       }
 
       if (savRes.error) {
         ok = false;
         console.error('[Sync] pull savings:', savRes.error.message);
       } else {
-        _mergeIntoStorage('finper_savings', savRes.data.map(r => ({ id: _newId(), ..._rowToSavings(r) })));
+        _mergeIntoStorage('savings', 'finper_savings', savRes.data.map(r => ({ id: _newId(), ..._rowToSavings(r) })));
       }
 
       return ok;
@@ -313,18 +381,39 @@ const Sync = (() => {
     }
   }
 
+  function _scheduleRetry() {
+    if (_retryTimer || typeof window === 'undefined') return;
+    _retryTimer = window.setTimeout(() => {
+      _retryTimer = null;
+      flushPending();
+    }, 15000);
+  }
+
+  function _clearDirty(type, localId, expectedUpdated) {
+    const key = `finper_${type}`;
+    const list = JSON.parse(localStorage.getItem(key) || '[]');
+    const idx = list.findIndex(r => r.id === localId);
+    if (idx === -1 || list[idx]._updated !== expectedUpdated) return;
+    delete list[idx]._dirty;
+    localStorage.setItem(key, JSON.stringify(list));
+  }
+
   // ── pushAdd ───────────────────────────────────────────────────
 
   async function pushAdd(type, record) {
-    if (!_db) return;
+    if (!_db) return false;
     const mapping = _TABLES[type];
-    if (!mapping) return;
+    if (!mapping) return false;
     if (type === 'expenses') await _ensureCategories([record.categoria]);
     const payload = mapping.toDB(record);
-    if (!payload) return;
+    if (!payload) { _scheduleRetry(); return false; }
 
     const { data, error } = await _db.from(mapping.table).insert(payload).select('id').single();
-    if (error) { console.error(`[Sync] pushAdd ${type}:`, error.message); return; }
+    if (error) {
+      console.error(`[Sync] pushAdd ${type}:`, error.message);
+      _scheduleRetry();
+      return false;
+    }
 
     if (data?.id) {
       const key  = `finper_${type}`;
@@ -335,38 +424,54 @@ const Sync = (() => {
         localStorage.setItem(key, JSON.stringify(list));
       }
     }
+    return true;
   }
 
   // ── pushUpdate ────────────────────────────────────────────────
 
   async function pushUpdate(type, record) {
-    if (!_db || !record._supabase_id) return;
+    if (!_db || !record._supabase_id) return false;
     const mapping = _TABLES[type];
-    if (!mapping) return;
+    if (!mapping) return false;
+    if (type === 'expenses') await _ensureCategories([record.categoria]);
     const payload = mapping.toDB(record);
-    if (!payload) return;
+    if (!payload) { _scheduleRetry(); return false; }
+    const expectedUpdated = record._updated;
 
     const { error } = await _db.from(mapping.table).update(payload).eq('id', record._supabase_id);
-    if (error) console.error(`[Sync] pushUpdate ${type}:`, error.message);
+    if (error) {
+      console.error(`[Sync] pushUpdate ${type}:`, error.message);
+      _scheduleRetry();
+      return false;
+    }
+    _clearDirty(type, record.id, expectedUpdated);
+    return true;
   }
 
   // ── pushRemove ────────────────────────────────────────────────
 
   async function pushRemove(type, supabaseId) {
-    if (!_db || !supabaseId) return;
+    if (!_db || !supabaseId) return false;
     const mapping = _TABLES[type];
-    if (!mapping) return;
+    if (!mapping) return false;
+    _queueDelete(type, supabaseId);
 
     const { error } = await _db.from(mapping.table).delete().eq('id', supabaseId);
-    if (error) console.error(`[Sync] pushRemove ${type}:`, error.message);
+    if (error) {
+      console.error(`[Sync] pushRemove ${type}:`, error.message);
+      _scheduleRetry();
+      return false;
+    }
+    _unqueueDelete(type, supabaseId);
+    return true;
   }
 
   // ── pushBulkAdd ───────────────────────────────────────────────
 
   async function pushBulkAdd(type, records) {
-    if (!_db || !records.length) return;
+    if (!_db || !records.length) return false;
     const mapping = _TABLES[type];
-    if (!mapping) return;
+    if (!mapping) return false;
 
     if (type === 'expenses') await _ensureCategories(records.map(r => r.categoria));
 
@@ -379,11 +484,15 @@ const Sync = (() => {
 
     const skipped = records.length - pairs.length;
     if (skipped) console.warn(`[Sync] pushBulkAdd ${type}: ${skipped} registro(s) sin payload válido, no se subieron`);
-    if (!pairs.length) return;
+    if (!pairs.length) { _scheduleRetry(); return false; }
 
     const { data, error } = await _db.from(mapping.table).insert(pairs.map(p => p.payload)).select('id');
-    if (error) { console.error(`[Sync] pushBulkAdd ${type}:`, error.message); return; }
-    if (!data?.length) return;
+    if (error) {
+      console.error(`[Sync] pushBulkAdd ${type}:`, error.message);
+      _scheduleRetry();
+      return false;
+    }
+    if (!data?.length) { _scheduleRetry(); return false; }
 
     // ponytail: relies on RETURNING echoing the VALUES order, which a plain
     // multi-row INSERT does. If that ever breaks, insert one row at a time.
@@ -395,7 +504,42 @@ const Sync = (() => {
       if (idx !== -1) list[idx]._supabase_id = data[i].id;
     });
     localStorage.setItem(key, JSON.stringify(list));
+    return true;
   }
 
-  return { init, pull, pushAdd, pushUpdate, pushRemove, pushBulkAdd };
+  // ── Reintento de operaciones pendientes ──────────────────────
+  // Sube altas sin _supabase_id, ediciones marcadas _dirty y borrados
+  // pendientes. Se ejecuta al iniciar, al recuperar conexión y tras fallos.
+
+  async function flushPending() {
+    if (!_db) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (_flushing) return _flushing;
+    _flushing = (async () => {
+      try {
+        for (const pending of _readDeletes()) {
+          await pushRemove(pending.type, pending.supabaseId);
+        }
+        for (const type of Object.keys(_TABLES)) {
+          for (const record of Store.getAll(type)) {
+            if (!record._supabase_id) {
+              await pushAdd(type, record);
+            } else if (record._dirty) {
+              await pushUpdate(type, record);
+            }
+          }
+        }
+      } catch (e) {
+        console.error('[Sync] flushPending:', e);
+        _scheduleRetry();
+      }
+    })();
+    try {
+      await _flushing;
+    } finally {
+      _flushing = null;
+    }
+  }
+
+  return { init, pull, pushAdd, pushUpdate, pushRemove, pushBulkAdd, flushPending };
 })();

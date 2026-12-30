@@ -117,9 +117,41 @@ const Store = (() => {
 
     if (typeof Sync !== 'undefined') {
       Sync.init();
-      return Sync.pull();
+      return Sync.pull().then(async ok => {
+        _migrateDateFormats();
+        await Sync.flushPending();
+        return ok;
+      });
     }
+    _migrateDateFormats();
     return Promise.resolve(true);
+  }
+
+  // Los campos de fecha se guardan en el formato configurado para la columna
+  // (dd-mm-yy o mm-yy): un año escrito con 4 dígitos ("2027") se normaliza a
+  // "27" aunque venga de un formulario, una edición o una importación.
+  function _normalizeDatesInPlace(type, record) {
+    let changed = false;
+    getColumns(type).forEach(col => {
+      if (col.type !== 'date-dmy' && col.type !== 'date-my') return;
+      const value = record[col.key];
+      if (typeof value !== 'string' || !value) return;
+      const normalized = col.type === 'date-dmy'
+        ? UI.normalizeDateDMY(value)
+        : UI.normalizeDateMY(value);
+      if (normalized !== value) { record[col.key] = normalized; changed = true; }
+    });
+    return changed;
+  }
+
+  // Corrige registros antiguos guardados con el año en 4 dígitos.
+  function _migrateDateFormats() {
+    ['expenses', 'incomes', 'accounts', 'savings'].forEach(type => {
+      const list = getAll(type);
+      let changed = false;
+      list.forEach(record => { if (_normalizeDatesInPlace(type, record)) changed = true; });
+      if (changed) _set(KEYS[type], list);
+    });
   }
 
   function _migrateExpensesToSavings() {
@@ -226,6 +258,7 @@ const Store = (() => {
   function getAll(type) { return _get(KEYS[type]) || []; }
 
   function add(type, record) {
+    _normalizeDatesInPlace(type, record);
     const list = getAll(type);
     record.id = _genId();
     record._created = new Date().toISOString();
@@ -239,7 +272,9 @@ const Store = (() => {
     const list = getAll(type);
     const idx = list.findIndex(r => r.id === id);
     if (idx === -1) return null;
-    list[idx] = { ...list[idx], ...updates, _updated: new Date().toISOString() };
+    const normalized = { ...updates };
+    _normalizeDatesInPlace(type, normalized);
+    list[idx] = { ...list[idx], ...normalized, _updated: new Date().toISOString(), _dirty: true };
     _set(KEYS[type], list);
     if (typeof Sync !== 'undefined') Sync.pushUpdate(type, list[idx]);
     return list[idx];
@@ -268,6 +303,7 @@ const Store = (() => {
     const added = [];
     records.forEach(r => {
       const clone = { ...r };
+      _normalizeDatesInPlace(type, clone);
       clone.id = _genId();
       clone._created = new Date().toISOString();
       list.push(clone);
@@ -304,9 +340,17 @@ const Store = (() => {
     cats[idx] = newName;
     _set(KEYS.categories, cats);
     // Update existing expenses
+    const now = new Date().toISOString();
     const expenses = getAll('expenses');
-    expenses.forEach(e => { if (e.categoria === oldName) e.categoria = newName; });
+    expenses.forEach(e => {
+      if (e.categoria === oldName) {
+        e.categoria = newName;
+        e._updated = now;
+        e._dirty = true;
+      }
+    });
     _set(KEYS.expenses, expenses);
+    if (typeof Sync !== 'undefined') Sync.flushPending();
     return true;
   }
 
@@ -669,9 +713,17 @@ const Store = (() => {
     if (idx === -1) return false;
     cats[idx] = newName;
     _set(KEYS.savingsCategories, cats);
+    const now = new Date().toISOString();
     const records = getAll('savings');
-    records.forEach(r => { if (r.categoria === oldName) r.categoria = newName; });
+    records.forEach(r => {
+      if (r.categoria === oldName) {
+        r.categoria = newName;
+        r._updated = now;
+        r._dirty = true;
+      }
+    });
     _set(KEYS.savings, records);
+    if (typeof Sync !== 'undefined') Sync.flushPending();
     return true;
   }
 

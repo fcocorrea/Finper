@@ -15,18 +15,22 @@ const TableView = (() => {
     _lastFocusedCol = null;
   }
 
+  function _fullYear(y) {
+    return y.length === 4 ? parseInt(y) : 2000 + parseInt(y);
+  }
+
   function _parseDateDMY(str) {
     if (!str) return 0;
     const p = str.split('-');
     if (p.length !== 3) return 0;
-    return parseInt(p[2]) * 10000 + parseInt(p[1]) * 100 + parseInt(p[0]);
+    return _fullYear(p[2]) * 10000 + parseInt(p[1]) * 100 + parseInt(p[0]);
   }
 
   function _parseDateMY(str) {
     if (!str) return 0;
     const p = str.split('-');
     if (p.length !== 2) return 0;
-    return parseInt(p[1]) * 100 + parseInt(p[0]);
+    return _fullYear(p[1]) * 100 + parseInt(p[0]);
   }
 
   function _applyFilters(data, columns) {
@@ -44,6 +48,8 @@ const TableView = (() => {
   function _displayValue(row, col) {
     if (col.type === 'cuota') return Store.formatCuota(row);
     if (col.type === 'currency') return UI.formatCLP(row[col.key]);
+    if (col.type === 'date-dmy') return UI.normalizeDateDMY(row[col.key] || '');
+    if (col.type === 'date-my') return UI.normalizeDateMY(row[col.key] || '');
     return row[col.key] || '';
   }
 
